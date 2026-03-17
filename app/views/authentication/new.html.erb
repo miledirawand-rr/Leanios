@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<!--
+  ╔══════════════════════════════════════════════════════════════╗
+  ║           LEANIOS — Authentication Page                      ║
+  ║  File: app/views/authentication/new.html.erb                 ║
+  ║                                                              ║
+  ║  STYLING: 100% Tailwind CSS utility classes                  ║
+  ║  The ONLY custom CSS is for:                                 ║
+  ║    - The Three.js canvas (position: fixed, z-index)          ║
+  ║    - The underline-style inputs (no Tailwind equivalent)     ║
+  ║    - Custom animations not in Tailwind's default config      ║
+  ╚══════════════════════════════════════════════════════════════╝
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Leanios — Authentication</title>
+
+  <!-- Tailwind CSS — all utility classes come from here -->
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet"/>
+
+  <!-- Three.js — draws the 3D animated background -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+
+  <style>
+    /*
+      We use DM Sans as the base font — Tailwind's font-sans
+      uses system fonts so we override it here globally.
+    */
+    * { font-family: 'DM Sans', sans-serif; box-sizing: border-box; }
+
+    /*
+      THREE.JS CANVAS
+      Must be position:fixed and behind everything.
+      Tailwind's utility classes can't do pointer-events:none
+      + fixed + z-index:0 all together reliably, so we keep this here.
+    */
+    #canvas3d {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none; /* Clicks pass through to the form */
+    }
+
+    /*
+      UNDERLINE INPUT STYLE
+      Tailwind doesn't have a "bottom border only, no box" input style.
+      This gives the clean minimal look matching the Leanios design.
+    */
+    .input-line {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid #D4CCF0;
+      padding: 8px 0;
+      font-size: 14px;
+      color: #1A1033;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-line:focus       { border-bottom-color: #5B21F5; }
+    .input-line::placeholder { color: #C5BBDF; }
+    .input-line.pr          { padding-right: 28px; }
+
+    /*
+      CUSTOM CHECKBOX
+      We hide the real browser checkbox and draw our own.
+    */
+    .cb-input { display: none; }
+    .cb-box {
+      width: 16px; height: 16px; flex-shrink: 0;
+      border: 1.5px solid #D4CCF0; border-radius: 3px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+    }
+    .cb-input:checked + .cb-box { background: #5B21F5; border-color: #5B21F5; }
+    .cb-box svg                  { display: none; }
+    .cb-input:checked + .cb-box svg { display: block; }
+
+    /*
+      PASSWORD STRENGTH SEGMENTS
+      4 small bars that turn red/yellow/green as password gets stronger.
+    */
+    .seg { flex: 1; height: 2px; border-radius: 999px; background: #E5E0F5; transition: background 0.3s; }
+    .seg.weak   { background: #EF4444; }
+    .seg.medium { background: #F59E0B; }
+    .seg.strong { background: #10B981; }
+
+    /*
+      CUSTOM ANIMATIONS
+      Tailwind's built-in animate-spin, animate-pulse, animate-bounce
+      cover most things, but we need a few custom ones:
+    */
+
+    /* Card slides up + fades in on page load */
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .card-in { animation: cardIn 0.5s cubic-bezier(0.16,1,0.3,1) both; }
+
+    /* Form panel fades + slides when switching tabs */
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .panel-in { animation: panelIn 0.25s ease both; }
+
+    /* Logo glow pulse (stronger than Tailwind's animate-pulse) */
+    @keyframes glow {
+      0%,100% { filter: drop-shadow(0 0 8px rgba(91,33,245,0.4)); }
+      50%      { filter: drop-shadow(0 0 22px rgba(91,33,245,0.75)); }
+    }
+    .logo-glow { animation: glow 3s ease-in-out infinite; }
+
+    /* Shimmer sweep on the submit button */
+    @keyframes shimmer {
+      0%   { left: -100%; }
+      100% { left: 220%;  }
+    }
+    .shimmer {
+      position: absolute; top: 0; left: -100%;
+      width: 55%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+      transform: skewX(-20deg);
+      animation: shimmer 3s infinite;
+    }
+
+    /* Orbit rings for the pending screen spinner */
+    @keyframes spinRing { to { transform: rotate(360deg); } }
+    .ring-1 { animation: spinRing 1.4s linear infinite; }
+    .ring-2 { animation: spinRing 2s   linear infinite reverse; }
+    .ring-3 { animation: spinRing 2.8s linear infinite; }
+
+    /* Gradient button background (Tailwind's purple doesn't match exactly) */
+    .btn-purple {
+      background: linear-gradient(135deg, #5B21F5, #7C3AFF);
+      box-shadow: 0 4px 18px rgba(91,33,245,0.35);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-purple:hover  { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(91,33,245,0.5); }
+    .btn-purple:active { transform: translateY(0); }
+
+    /* Tab active indicator */
+    .tab-on  { color: #5B21F5; border-bottom: 2px solid #5B21F5; font-weight: 600; }
+    .tab-off { color: #8B7BAE; border-bottom: 2px solid transparent; }
+
+    /* Show/hide helpers toggled by JS */
+    .hidden-panel { display: none; }
+    .show-panel   { display: block; }
+    #pending-screen         { display: none; }
+    #pending-screen.show    { display: flex; }
+  </style>
+</head>
+
+<!--
+  BODY
+  bg: light lavender-grey (#EEECF5 matches Leanios app background)
+  overflow-hidden: prevents scrollbars from the 3D canvas
+-->
+<body style="background:#EEECF5;" class="min-h-screen overflow-hidden relative">
+
+  <!-- Three.js canvas — rendered behind everything by CSS above -->
+  <canvas id="canvas3d"></canvas>
+
+  <!--
+    PAGE WRAPPER
+    relative z-10 → sits above the 3D canvas
+    flex flex-col min-h-screen → topbar stacked above centered content
+  -->
+  <div class="relative z-10 flex flex-col min-h-screen" id="auth-page">
+
+    <!--
+      ══ TOPBAR ══════════════════════════════════════════════
+      bg-white            → white background
+      flex items-center   → vertically center all children
+      justify-between     → logo on left, icon on right
+      px-6 h-14           → 24px padding, 56px height
+      border-b-2          → bottom border
+      border-purple-700   → purple color matching brand
+    ════════════════════════════════════════════════════════ -->
+    <header class="bg-white flex items-center justify-between px-6 h-14 border-b-2 border-purple-700">
+
+      <!-- Left side: LN logo + "Leanios" text -->
+      <!-- flex items-center gap-2 → side by side with 8px gap -->
+      <div class="flex items-center gap-2">
+
+        <!--
+          LN LOGO SVG (topbar, small)
+          Purple rounded square with bold white "LN" text.
+          Using SVG text element for crisp rendering at any size.
+        -->
+        <svg width="34" height="34" viewBox="0 0 40 40" fill="none">
+          <!-- Purple background square with rounded corners -->
+          <rect width="40" height="40" rx="7" fill="#5B21F5"/>
+          <!-- Bold white LN text, centered -->
+          <text x="50%" y="50%"
+                dominant-baseline="central"
+                text-anchor="middle"
+                font-family="Arial, sans-serif"
+                font-weight="900"
+                font-size="16"
+                fill="white"
+                letter-spacing="-0.5">LN</text>
+        </svg>
+
+        <!-- "Leanios" brand name — Syne font, bold, dark -->
+        <span style="font-family:'Syne',sans-serif;" class="font-bold text-lg text-gray-900">
+          Leanios
+        </span>
+      </div>
+
+      <!-- Right side: small decorative LN icon (same design, slightly smaller) -->
+      <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
+        <rect width="40" height="40" rx="7" fill="#5B21F5"/>
+        <text x="50%" y="50%"
+              dominant-baseline="central"
+              text-anchor="middle"
+              font-family="Arial, sans-serif"
+              font-weight="900"
+              font-size="16"
+              fill="white"
+              letter-spacing="-0.5">LN</text>
+      </svg>
+
+    </header>
+    <!-- END TOPBAR -->
+
+    <!--
+      ══ MAIN CONTENT ════════════════════════════════════════
+      flex-1         → fills remaining vertical space
+      flex           → enables centering
+      items-center   → vertical center
+      justify-center → horizontal center
+      p-5            → padding so card doesn't touch screen edges
+    ════════════════════════════════════════════════════════ -->
+    <main class="flex-1 flex items-center justify-center p-5">
+
+      <!--
+        ══ AUTH CARD ═══════════════════════════════════════════
+        w-full max-w-md   → full width up to 448px max
+        bg-white          → white background
+        rounded           → slight border radius
+        px-12 py-10       → 48px horizontal, 40px vertical padding
+        card-in           → our custom slide-up entrance animation
+        shadow-lg         → Tailwind's large shadow
+      ══════════════════════════════════════════════════════ -->
+      <div class="w-full max-w-md bg-white rounded px-12 py-10 card-in shadow-lg">
+
+        <!--
+          CARD HEADER
+          text-center → centers the title and logo
+          mb-7        → 28px bottom margin
+        -->
+        <div class="text-center mb-7">
+
+          <!-- "Se connecter" title — Syne font, semi-bold -->
+          <p style="font-family:'Syne',sans-serif;"
+             class="font-semibold text-gray-900 mb-5 text-sm tracking-wide">
+            Sign In to Your Account
+          </p>
+
+          <!--
+            BIG LN LOGO (card center)
+            inline-block → respects text-center
+            logo-glow    → our custom pulsing glow animation
+          -->
+          <svg class="inline-block logo-glow" width="64" height="64" viewBox="0 0 64 64" fill="none">
+            <!-- Purple background -->
+            <rect width="64" height="64" rx="11" fill="#5B21F5"/>
+            <!-- Bold LN text, centered and large -->
+            <text x="50%" y="50%"
+                  dominant-baseline="central"
+                  text-anchor="middle"
+                  font-family="Arial, sans-serif"
+                  font-weight="900"
+                  font-size="26"
+                  fill="white"
+                  letter-spacing="-1">LN</text>
+          </svg>
+        </div>
+        <!-- END CARD HEADER -->
+
+        <!--
+          TABS: "Sign In" and "Create Account"
+          flex          → side by side
+          border-b      → light divider line below both tabs
+          border-gray-200
+          mb-7          → space below before the form
+        -->
+        <div class="flex border-b border-gray-200 mb-7">
+
+          <!--
+            Each tab button:
+            flex-1       → equal width
+            py-3         → vertical padding
+            text-sm      → small text
+            border-b-2   → bottom border (colored when active via JS)
+            -mb-px       → overlap the container's border-b so active tab connects
+            transition   → smooth color change
+            tab-on/tab-off → toggled by JS switchTab()
+          -->
+          <button id="tab-login"
+                  class="flex-1 py-3 text-sm -mb-px transition tab-on"
+                  onclick="switchTab('login')">
+            Sign In
+          </button>
+          <button id="tab-signup"
+                  class="flex-1 py-3 text-sm -mb-px transition tab-off"
+                  onclick="switchTab('signup')">
+            Create Account
+          </button>
+        </div>
+        <!-- END TABS -->
+
+        <!--
+          ALERT BOX
+          Hidden by default (hidden class).
+          JS calls showAlert() which removes 'hidden' and sets content.
+          rounded p-3 text-sm flex items-center gap-2 → layout
+          Color classes are swapped by JS depending on error/success.
+        -->
+        <div id="alert-box"
+             class="hidden rounded p-3 text-sm flex items-center gap-2 mb-5">
+          <!-- Icon — SVG warning circle -->
+          <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="flex-shrink-0">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8"  x2="12"   y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <!-- Message text set by JS -->
+          <span id="alert-msg"></span>
+        </div>
+
+        <!-- ══════════════════════════════════════════════════
+             LOGIN FORM PANEL
+             show-panel → visible by default
+             panel-in   → slide-in animation when switching tabs
+        ══════════════════════════════════════════════════ -->
+        <div id="panel-login" class="show-panel panel-in">
+
+          <!-- Email field -->
+          <!-- mb-5 → 20px gap between fields -->
+          <div class="mb-5">
+            <!-- Label: uppercase, tiny, muted purple-grey -->
+            <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
+              Email Address
+            </label>
+            <!-- Underline-style input (custom CSS class) -->
+            <input type="email"
+                   id="login-email"
+                   class="input-line"
+                   placeholder="you@company.com"
+                   autocomplete="email"/>
+          </div>
+
+          <!-- Password field with show/hide toggle -->
+          <div class="mb-3">
+            <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
+              Password
+            </label>
+            <!-- relative → so the eye button can be positioned inside -->
+            <div class="relative">
+              <input type="password"
+                     id="login-pass"
+                     class="input-line pr"
+                     placeholder="••••••••"
+                     autocomplete="current-password"/>
+              <!--
+                Eye button: absolute right-0 top-1/2 -translate-y-1/2
+                Calls togglePass() to switch between text/password types.
+              -->
+              <button type="button"
+                      onclick="togglePass('login-pass', this)"
+                      class="absolute right-0 top-1/2 transform -translate-y-1/2 text-purple-300 hover:text-purple-600 transition">
+                <!-- Eye open icon -->
+                <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!--
+            OPTIONS ROW
+            flex items-center justify-between → checkbox left, link right
+            mt-2 mb-7 → spacing
+          -->
+          <div class="flex items-center justify-between mt-2 mb-7">
+
+            <!-- "Remember me" custom checkbox -->
+            <!-- flex items-center gap-2 cursor-pointer → clickable row -->
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-purple-400">
+              <input type="checkbox" id="remember-me" class="cb-input"/>
+              <span class="cb-box">
+                <svg width="9" height="7" fill="none" stroke="white" stroke-width="2.5" viewBox="0 0 9 7">
+                  <path d="M1 3.5l2.5 2.5 5-5"/>
+                </svg>
+              </span>
+              Remember me
+            </label>
+
+            <a href="#"
+               onclick="showForgot(event)"
+               class="text-xs text-purple-600 hover:text-purple-400 transition">
+              Forgot password?
+            </a>
+          </div>
+
+          <!--
+            SUBMIT BUTTON
+            block mx-auto         → centered
+            px-10 py-3            → pill padding
+            rounded-full          → fully pill-shaped (Tailwind utility)
+            text-white font-semibold text-xs tracking-widest uppercase → text style
+            relative overflow-hidden → needed for shimmer child element
+            btn-purple            → our custom gradient + hover animation
+          -->
+          <button onclick="handleLogin()"
+                  class="block mx-auto px-10 py-3 rounded-full text-white font-semibold
+                         text-xs tracking-widest uppercase relative overflow-hidden btn-purple">
+            <!-- Animated light sweep across the button -->
+            <span class="shimmer"></span>
+            SIGN IN
+          </button>
+
+          <!-- Switch to signup tab -->
+          <p class="text-center text-xs text-purple-400 mt-4">
+            No account?
+            <a href="#" onclick="switchTab('signup')" class="text-purple-600 hover:underline">
+              Create one
+            </a>
+          </p>
+
+        </div>
+        <!-- END LOGIN PANEL -->
+
+        <!-- ══════════════════════════════════════════════════
+             SIGNUP FORM PANEL
+             hidden-panel → hidden by default, shown when tab clicked
+        ══════════════════════════════════════════════════ -->
+        <div id="panel-signup" class="hidden-panel">
+
+          <!--
+            Two-column grid for First / Last name
+            grid grid-cols-2 gap-4 → side by side with gap
+          -->
+          <div class="grid grid-cols-2 gap-4 mb-5">
+            <div>
+              <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
+                First Name
+              </label>
+              <input type="text" id="signup-first" class="input-line" placeholder="John"/>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
+                Last Name
+              </label>
+              <input type="text" id="signup-last" class="input-line" placeholder="Doe"/>
+            </div>
+          </div>
+
+          <!-- Work email -->
+          <div class="mb-5">
+            <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
+              Work Email
+            </label>
+            <input type="email" id="signup-email" class="input-line" placeholder="you@company.com"/>
+          </div>
+
+          <!-- Company name -->
+          <div class="mb-5">
+            <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
+              Company Name
+            </label>
+            <input type="text" id="signup-company" class="input-line" placeholder="Acme Manufacturing Co."/>
+          </div>
+
+          <!-- Password with live strength meter -->
+          <div class="mb-7">
+            <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
+              Password
+            </label>
+            <div class="relative">
+              <input type="password"
+                     id="signup-pass"
+                     class="input-line pr"
+                     placeholder="Create a strong password"
+                     oninput="checkStrength(this.value)"/>
+              <button type="button"
+                      onclick="togglePass('signup-pass', this)"
+                      class="absolute right-0 top-1/2 transform -translate-y-1/2 text-purple-300 hover:text-purple-600 transition">
+                <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+
+            <!--
+              STRENGTH BAR
+              hidden by default, JS adds flex class to show it
+              flex gap-1 mt-2 → 4 segments side by side
+            -->
+            <div id="strength-bar" class="hidden mt-2 gap-1" style="display:none;">
+              <!-- 4 color segments filled by JS checkStrength() -->
+              <div class="seg" id="seg1"></div>
+              <div class="seg" id="seg2"></div>
+              <div class="seg" id="seg3"></div>
+              <div class="seg" id="seg4"></div>
+            </div>
+            <!-- Label: e.g. "Password strength: Good" — set by JS -->
+            <p id="strength-label" class="text-xs mt-1" style="color:#8B7BAE;"></p>
+          </div>
+
+          <!-- Signup submit button -->
+          <button onclick="handleSignup()"
+                  class="block mx-auto px-10 py-3 rounded-full text-white font-semibold
+                         text-xs tracking-widest uppercase relative overflow-hidden btn-purple">
+            <span class="shimmer"></span>
+            REQUEST ACCESS
+          </button>
+
+          <!-- Terms text -->
+          <p class="text-center text-xs text-purple-400 mt-4 leading-relaxed">
+            By creating an account you agree to our
+            <a href="#" class="text-purple-600 hover:underline">Terms of Service</a>
+            &amp;
+            <a href="#" class="text-purple-600 hover:underline">Privacy Policy</a>
+          </p>
+
+        </div>
+        <!-- END SIGNUP PANEL -->
+
+      </div>
+      <!-- END AUTH CARD -->
+
+    </main>
+    <!-- END MAIN -->
+
+  </div>
+  <!-- END PAGE WRAPPER -->
+
+  <!--
+    ══════════════════════════════════════════════════════════════
+    PENDING APPROVAL SCREEN
+    Full-screen overlay shown after form submission.
+    fixed inset-0  → covers entire viewport
+    z-50           → above everything else
+    flex flex-col items-center justify-center → centered content
+    text-center    → center all text
+    p-10           → padding
+    show class added by JS to display it
+    ══════════════════════════════════════════════════════════════
+  -->
+  <div id="pending-screen"
+       class="fixed inset-0 z-50 flex-col items-center justify-center text-center p-10"
+       style="background:#EEECF5;">
+
+    <!--
+      ORBIT SPINNER
+      relative w-28 h-28 → 112px container
+      mb-8               → space below spinner
+      Each ring is absolute inset-X, rounded-full, border-2
+      with different colors and speeds (ring-1/2/3 CSS animations)
+    -->
+    <div class="relative w-28 h-28 mb-8">
+
+      <!-- Outer ring: purple top border, spins clockwise 1.4s -->
+      <div class="ring-1 absolute inset-0 rounded-full border-2 border-transparent"
+           style="border-top-color:#5B21F5;"></div>
+
+      <!-- Middle ring: lavender right border, spins counter-clockwise 2s -->
+      <div class="ring-2 absolute rounded-full border-2 border-transparent"
+           style="inset:12px; border-right-color:#A78BFA;"></div>
+
+      <!-- Inner ring: faint purple bottom border, spins clockwise 2.8s -->
+      <div class="ring-3 absolute rounded-full border-2 border-transparent"
+           style="inset:24px; border-bottom-color:rgba(91,33,245,0.3);"></div>
+
+      <!--
+        Center circle with LN icon
+        absolute inset-9 → fills inside the inner ring
+        rounded-full     → circle shape
+        flex items-center justify-center → centers the LN svg
+        Gradient background via inline style
+      -->
+      <div class="absolute rounded-full flex items-center justify-center"
+           style="inset:36px; background:linear-gradient(135deg,#5B21F5,#7C3AFF);">
+        <svg width="22" height="22" viewBox="0 0 40 40" fill="none">
+          <text x="50%" y="50%"
+                dominant-baseline="central"
+                text-anchor="middle"
+                font-family="Arial, sans-serif"
+                font-weight="900"
+                font-size="16"
+                fill="white"
+                letter-spacing="-0.5">LN</text>
+        </svg>
+      </div>
+
+    </div>
+    <!-- END ORBIT SPINNER -->
+
+    <!-- Title -->
+    <h2 style="font-family:'Syne',sans-serif;"
+        class="text-2xl font-bold text-gray-900 mb-3">
+      Access Request Submitted
+    </h2>
+
+    <!--
+      Dynamic message — updated by JS showPending()
+      based on whether user logged in or signed up
+    -->
+    <p id="pending-msg"
+       class="text-sm text-purple-400 max-w-sm mx-auto leading-relaxed mb-7">
+      Your request has been sent to the enterprise administrator.
+      You'll receive an email once access is granted.
+    </p>
+
+    <!--
+      STATUS BADGE
+      inline-flex items-center gap-2 → dot + text side by side
+      bg-white rounded-full px-5 py-2 → pill shape
+      text-sm text-purple-600        → purple text
+      shadow                         → subtle shadow
+    -->
+    <div class="inline-flex items-center gap-2 bg-white rounded-full px-5 py-2
+                text-sm text-purple-600 shadow">
+      <!-- Blinking dot — animate-pulse is Tailwind's built-in pulse animation -->
+      <span class="w-2 h-2 rounded-full bg-purple-600 animate-pulse inline-block"></span>
+      Waiting for enterprise approval
+    </div>
+
+    <!--
+      MODULE CHIPS — greyed out, shows which MES modules they'll get access to
+      flex flex-wrap justify-center gap-2 mt-6 → wrapping row of chips
+      opacity-40 → faded/greyed appearance
+    -->
+    <div class="flex flex-wrap justify-content gap-2 mt-6 opacity-40 max-w-sm mx-auto justify-center">
+      <!-- Each chip: small pill with border -->
+      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">INVENTORY</span>
+      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">ORDERS</span>
+      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">PRODUCTION</span>
+      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">SUPPLY</span>
+      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">IoT</span>
+      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">PORTALS</span>
+      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">QUALITY CONTROL</span>
+      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">PERFORMANCE ANALYSIS</span>
+    </div>
+
+    <!--
+      BACK BUTTON
+      mt-8 px-8 py-2 → spacing and padding
+      rounded-full   → pill shape
+      border border-purple-300 → outlined style
+      text-purple-600 → purple text
+      hover:bg-purple-600 hover:text-white → fills on hover (Tailwind hover utility)
+      transition     → smooth hover animation
+    -->
+    <button onclick="backToAuth()"
+            class="mt-8 px-8 py-2 rounded-full border border-purple-300
+                   text-purple-600 text-sm font-semibold
+                   hover:bg-purple-600 hover:text-white transition">
+      ← Back to Login
+    </button>
+
+  </div>
+  <!-- END PENDING SCREEN -->
+
+  <!--
+    BACK ARROW (bottom-left corner)
+    Matches the purple circle arrow in the Leanios app screenshots.
+    fixed bottom-6 left-6 → pinned to bottom-left
+    w-10 h-10 rounded-full → circle shape
+    flex items-center justify-content → centers the arrow icon
+    bg-purple-600          → purple fill
+    shadow-lg              → shadow
+    hover:scale-110        → grows slightly on hover (Tailwind transform)
+    transition             → smooth animation
+  -->
+  <div onclick="history.back()"
+       class="fixed bottom-6 left-6 w-10 h-10 rounded-full
+              flex items-center justify-center
+              bg-purple-600 shadow-lg cursor-pointer z-20
+              hover:scale-110 transition transform">
+    <svg width="18" height="18" fill="none" stroke="white" stroke-width="2.5" viewBox="0 0 24 24">
+      <path d="M15 18l-6-6 6-6"/>
+    </svg>
+  </div>
+
+
+  <script>
+  /*
+    ════════════════════════════════════════════════════════════════
+    THREE.JS — 3D ANIMATED BACKGROUND
+    Runs in an IIFE (self-executing function) to keep all variables
+    private and not pollute the global scope.
+    ════════════════════════════════════════════════════════════════
+  */
+  (function () {
+
+    /* RENDERER — draws WebGL onto the canvas element */
+    const canvas   = document.getElementById('canvas3d');
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); // Max 2x for performance
+    renderer.setSize(innerWidth, innerHeight);
+
+    /* SCENE + CAMERA */
+    const scene  = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 7); // 7 units back from center
+
+    /* SHAPES — 10 wireframe geometric shapes scattered across the scene */
+    const shapes  = [];
+    const geoList = [
+      new THREE.OctahedronGeometry(0.5),    // 8-sided diamond
+      new THREE.IcosahedronGeometry(0.4),   // 20-sided sphere-like
+      new THREE.TetrahedronGeometry(0.55),  // 4-sided pyramid
+      new THREE.BoxGeometry(0.55, 0.55, 0.55), // Cube
+      new THREE.OctahedronGeometry(0.3),
+      new THREE.IcosahedronGeometry(0.5),
+      new THREE.TetrahedronGeometry(0.35),
+      new THREE.BoxGeometry(0.4, 0.4, 0.4),
+      new THREE.OctahedronGeometry(0.42),
+      new THREE.IcosahedronGeometry(0.28),
+    ];
+
+    /* Purple color palette — cycles through for each shape */
+    const colors = [0x7C3AFF, 0xA78BFA, 0x8B5CF6, 0x6D28D9, 0xC4B5FD];
+
+    geoList.forEach((geo, i) => {
+      const mat  = new THREE.MeshStandardMaterial({
+        color: colors[i % colors.length],
+        wireframe: true,      // Only edges, no solid faces
+        transparent: true,
+        opacity: 0.15 + Math.random() * 0.12,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+
+      /* Random position spread across the scene */
+      mesh.position.set(
+        (Math.random() - 0.5) * 16,
+        (Math.random() - 0.5) * 10,
+        (Math.random() - 0.5) * 3 - 1
+      );
+      mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+
+      /* Store mesh with its rotation speed and random rotation axis */
+      shapes.push({
+        mesh,
+        speed: 0.003 + Math.random() * 0.004,
+        axis: new THREE.Vector3(Math.random(), Math.random(), Math.random()).normalize(),
+      });
+      scene.add(mesh);
+    });
+
+    /* LIGHTS — needed for MeshStandardMaterial to show color */
+    scene.add(new THREE.AmbientLight(0xA78BFA, 1)); // Soft lavender ambient
+    const pt = new THREE.PointLight(0x7C3AFF, 1.5, 25); // Moving purple point light
+    pt.position.set(5, 5, 5);
+    scene.add(pt);
+
+    /* PARTICLES — 120 tiny dots for depth/atmosphere */
+    const pGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(120 * 3);
+    for (let i = 0; i < 360; i++) pPos[i] = (Math.random() - 0.5) * 22;
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({
+      color: 0xA78BFA, size: 0.05, transparent: true, opacity: 0.3
+    })));
+
+    /* MOUSE PARALLAX — camera follows mouse slightly for depth effect */
+    let mx = 0, my = 0;
+    document.addEventListener('mousemove', e => {
+      mx = (e.clientX / innerWidth  - 0.5) * 0.4;
+      my = (e.clientY / innerHeight - 0.5) * 0.4;
+    });
+
+    /* Resize handler */
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    /* ANIMATION LOOP — runs ~60fps */
+    let t = 0;
+    (function loop() {
+      requestAnimationFrame(loop);
+      t += 0.008;
+      shapes.forEach(s => s.mesh.rotateOnAxis(s.axis, s.speed)); // Rotate shapes
+      camera.position.x += (mx - camera.position.x) * 0.04;     // Smooth parallax X
+      camera.position.y += (-my - camera.position.y) * 0.04;    // Smooth parallax Y
+      camera.lookAt(scene.position);
+      pt.position.set(Math.sin(t) * 7, Math.cos(t * 0.6) * 5, 5); // Orbit light
+      renderer.render(scene, camera);
+    })();
+
+  })();
+
+  /*
+    ════════════════════════════════════════════════════════════════
+    UI FUNCTIONS
+    ════════════════════════════════════════════════════════════════
+  */
+
+  /*
+    switchTab(tab)
+    Called when clicking "Sign In" or "Create Account" tab.
+    - Swaps tab-on / tab-off classes on the buttons
+    - Shows/hides the correct form panel
+    - Clears any alert message
+  */
+  function switchTab(tab) {
+    const isLogin = tab === 'login';
+
+    /* Update tab button styles */
+    document.getElementById('tab-login').className =
+      `flex-1 py-3 text-sm -mb-px transition ${isLogin ? 'tab-on' : 'tab-off'}`;
+    document.getElementById('tab-signup').className =
+      `flex-1 py-3 text-sm -mb-px transition ${!isLogin ? 'tab-on' : 'tab-off'}`;
+
+    /* Show correct panel, hide the other */
+    document.getElementById('panel-login').className  = isLogin  ? 'show-panel panel-in' : 'hidden-panel';
+    document.getElementById('panel-signup').className = !isLogin ? 'show-panel panel-in' : 'hidden-panel';
+
+    hideAlert();
+  }
+
+  /*
+    togglePass(inputId, button)
+    Switches password field between hidden (••••) and visible (text).
+    Also swaps the eye icon SVG to match the current state.
+  */
+  function togglePass(id, btn) {
+    const inp  = document.getElementById(id);
+    const show = inp.type === 'password';
+    inp.type   = show ? 'text' : 'password';
+    /* Eye-slash when showing, normal eye when hidden */
+    btn.innerHTML = show
+      ? `<svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+           <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/>
+           <line x1="1" y1="1" x2="23" y2="23"/>
+         </svg>`
+      : `<svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+           <circle cx="12" cy="12" r="3"/>
+         </svg>`;
+  }
+
+  /*
+    showAlert(message, type)
+    Displays the alert box with the given message.
+    type = 'error'   → red styling
+    type = 'success' → green styling
+  */
+  function showAlert(msg, type = 'error') {
+    const box = document.getElementById('alert-box');
+    /* Remove hidden, set color classes based on type */
+    box.className = type === 'error'
+      ? 'rounded p-3 text-sm flex items-center gap-2 mb-5 bg-red-50 border border-red-200 text-red-600'
+      : 'rounded p-3 text-sm flex items-center gap-2 mb-5 bg-green-50 border border-green-200 text-green-600';
+    document.getElementById('alert-msg').textContent = msg;
+  }
+
+  /* hideAlert — resets alert to hidden state */
+  function hideAlert() {
+    document.getElementById('alert-box').className = 'hidden';
+  }
+
+  /*
+    checkStrength(value)
+    Called on every keystroke in the signup password field.
+    Scores 0–4 based on: length, uppercase, number, special char.
+    Colors the 4 segments accordingly.
+  */
+  function checkStrength(val) {
+    const bar = document.getElementById('strength-bar');
+    const lbl = document.getElementById('strength-label');
+    if (!val) { bar.style.display = 'none'; lbl.textContent = ''; return; }
+
+    bar.style.display = 'flex'; /* Show the bar */
+
+    /* Calculate score */
+    let score = 0;
+    if (val.length >= 8)          score++;
+    if (/[A-Z]/.test(val))        score++;
+    if (/[0-9]/.test(val))        score++;
+    if (/[^A-Za-z0-9]/.test(val)) score++;
+
+    const cls   = score <= 1 ? 'weak' : score <= 2 ? 'medium' : 'strong';
+    const label = ['', 'Weak', 'Fair', 'Good', 'Strong'][score];
+    const color = score <= 1 ? '#EF4444' : score <= 2 ? '#F59E0B' : '#10B981';
+
+    /* Color the segments */
+    ['seg1','seg2','seg3','seg4'].forEach((id, i) => {
+      const s = document.getElementById(id);
+      s.className = 'seg' + (i < score ? ' ' + cls : '');
+    });
+
+    lbl.textContent  = 'Password strength: ' + label;
+    lbl.style.color  = color;
+  }
+
+  /* Email format validator */
+  function isEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+
+  /*
+    handleLogin()
+    Validates login form, then shows pending screen.
+    Replace showPending() call with a Rails fetch POST when ready.
+  */
+  function handleLogin() {
+    hideAlert();
+    const email = document.getElementById('login-email').value.trim();
+    const pass  = document.getElementById('login-pass').value;
+
+    if (!email)          { showAlert('Please enter your email address.'); return; }
+    if (!isEmail(email)) { showAlert('Please enter a valid email address.'); return; }
+    if (!pass)           { showAlert('Please enter your password.'); return; }
+    if (pass.length < 6) { showAlert('Password must be at least 6 characters.'); return; }
+
+    /*
+      ── RAILS INTEGRATION (add later) ─────────────────
+      fetch('/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+        },
+        body: JSON.stringify({ email, password: pass })
+      }).then(r => r.json()).then(data => {
+        if (data.success) window.location.href = '/home';
+        else showAlert(data.error || 'Invalid credentials.');
+      });
+      ──────────────────────────────────────────────────
+    */
+    showPending(email, 'login');
+  }
+
+  /*
+    handleSignup()
+    Validates all signup fields, then shows pending screen.
+  */
+  function handleSignup() {
+    hideAlert();
+    const first   = document.getElementById('signup-first').value.trim();
+    const last    = document.getElementById('signup-last').value.trim();
+    const email   = document.getElementById('signup-email').value.trim();
+    const company = document.getElementById('signup-company').value.trim();
+    const pass    = document.getElementById('signup-pass').value;
+
+    if (!first)                    { showAlert('Please enter your first name.'); return; }
+    if (!last)                     { showAlert('Please enter your last name.'); return; }
+    if (!email || !isEmail(email)) { showAlert('Please enter a valid work email.'); return; }
+    if (!company)                  { showAlert('Please enter your company name.'); return; }
+    if (!pass || pass.length < 8)  { showAlert('Password must be at least 8 characters.'); return; }
+
+    /*
+      ── RAILS INTEGRATION (add later) ─────────────────
+      fetch('/signup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+        },
+        body: JSON.stringify({ first_name: first, last_name: last, email, company, password: pass })
+      }).then(r => r.json()).then(data => {
+        if (data.success) showPending(email, 'signup');
+        else showAlert(data.error || 'Registration failed.');
+      });
+      ──────────────────────────────────────────────────
+    */
+    showPending(email, 'signup');
+  }
+
+  /* showForgot — shows a success message for password reset */
+  function showForgot(e) {
+    e.preventDefault();
+    showAlert('A password reset link will be sent to your email.', 'success');
+  }
+
+  /*
+    showPending(email, mode)
+    Shows the full-screen pending approval overlay.
+    Customizes the message for login vs signup.
+  */
+  function showPending(email, mode) {
+    document.getElementById('pending-msg').innerHTML = mode === 'signup'
+      ? `Your account request for <strong>${email}</strong> has been submitted.
+         An administrator will review and grant access shortly.`
+      : `Credentials received for <strong>${email}</strong>.
+         The enterprise system is verifying your access.`;
+    document.getElementById('pending-screen').classList.add('show');
+  }
+
+  /* backToAuth — hides the pending screen and returns to the form */
+  function backToAuth() {
+    document.getElementById('pending-screen').classList.remove('show');
+  }
+  </script>
+
+</body>
+</html>
