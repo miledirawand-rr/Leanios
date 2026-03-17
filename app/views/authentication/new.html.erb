@@ -1,128 +1,104 @@
 <!DOCTYPE html>
-<!--
-  ╔══════════════════════════════════════════════════════════════╗
-  ║           LEANIOS — Authentication Page                      ║
-  ║  File: app/views/authentication/new.html.erb                 ║
-  ║                                                              ║
-  ║  STYLING: 100% Tailwind CSS utility classes                  ║
-  ║  The ONLY custom CSS is for:                                 ║
-  ║    - The Three.js canvas (position: fixed, z-index)          ║
-  ║    - The underline-style inputs (no Tailwind equivalent)     ║
-  ║    - Custom animations not in Tailwind's default config      ║
-  ╚══════════════════════════════════════════════════════════════╝
--->
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Leanios — Authentication</title>
-
-  <!-- Tailwind CSS — all utility classes come from here -->
   <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet"/>
-
-  <!-- Three.js — draws the 3D animated background -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-
-  <!-- Google Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
-
   <style>
-    /*
-      We use DM Sans as the base font — Tailwind's font-sans
-      uses system fonts so we override it here globally.
-    */
     * { font-family: 'DM Sans', sans-serif; box-sizing: border-box; }
 
-    /*
-      THREE.JS CANVAS
-      Must be position:fixed and behind everything.
-      Tailwind's utility classes can't do pointer-events:none
-      + fixed + z-index:0 all together reliably, so we keep this here.
-    */
     #canvas3d {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 0;
-      pointer-events: none; /* Clicks pass through to the form */
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      z-index: 0; pointer-events: none;
     }
 
-    /*
-      UNDERLINE INPUT STYLE
-      Tailwind doesn't have a "bottom border only, no box" input style.
-      This gives the clean minimal look matching the Leanios design.
-    */
+    /* ── INPUT FIELDS: fully transparent, dark-themed ── */
+    input[type="text"],
+    input[type="email"],
+    input[type="password"] {
+      background: transparent !important;
+      -webkit-background-clip: unset !important;
+      background-clip: unset !important;
+      color: #E2D9F3 !important;
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+      -webkit-box-shadow: none !important;
+    }
+    /* Kill browser autofill yellow/white box */
+    input:-webkit-autofill,
+    input:-webkit-autofill:hover,
+    input:-webkit-autofill:focus,
+    input:-webkit-autofill:active {
+      -webkit-box-shadow: 0 0 0px 1000px rgba(22,12,50,1) inset !important;
+      box-shadow: 0 0 0px 1000px rgba(22,12,50,1) inset !important;
+      -webkit-text-fill-color: #E2D9F3 !important;
+      caret-color: #A78BFA !important;
+      transition: background-color 99999s ease-in-out 0s;
+    }
+
     .input-line {
       width: 100%;
-      background: transparent;
-      border: none;
-      border-bottom: 1.5px solid #D4CCF0;
+      background: transparent !important;
+      border: none !important;
+      border-bottom: 1.5px solid rgba(167,139,250,0.4) !important;
       padding: 8px 0;
       font-size: 14px;
-      color: #1A1033;
-      outline: none;
+      color: #E2D9F3 !important;
+      outline: none !important;
+      box-shadow: none !important;
+      -webkit-box-shadow: none !important;
       transition: border-color 0.2s;
+      border-radius: 0 !important;
     }
-    .input-line:focus       { border-bottom-color: #5B21F5; }
-    .input-line::placeholder { color: #C5BBDF; }
-    .input-line.pr          { padding-right: 28px; }
+    .input-line:focus {
+      border-bottom-color: #7C3AFF !important;
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+    .input-line::placeholder { color: rgba(167,139,250,0.45); }
+    .input-line.pr { padding-right: 28px; }
 
-    /*
-      CUSTOM CHECKBOX
-      We hide the real browser checkbox and draw our own.
-    */
     .cb-input { display: none; }
     .cb-box {
       width: 16px; height: 16px; flex-shrink: 0;
-      border: 1.5px solid #D4CCF0; border-radius: 3px;
+      border: 1.5px solid rgba(167,139,250,0.4); border-radius: 3px;
       display: flex; align-items: center; justify-content: center;
       transition: all 0.2s;
     }
     .cb-input:checked + .cb-box { background: #5B21F5; border-color: #5B21F5; }
-    .cb-box svg                  { display: none; }
+    .cb-box svg { display: none; }
     .cb-input:checked + .cb-box svg { display: block; }
 
-    /*
-      PASSWORD STRENGTH SEGMENTS
-      4 small bars that turn red/yellow/green as password gets stronger.
-    */
-    .seg { flex: 1; height: 2px; border-radius: 999px; background: #E5E0F5; transition: background 0.3s; }
+    .seg { flex: 1; height: 2px; border-radius: 999px; background: rgba(167,139,250,0.2); transition: background 0.3s; }
     .seg.weak   { background: #EF4444; }
     .seg.medium { background: #F59E0B; }
     .seg.strong { background: #10B981; }
 
-    /*
-      CUSTOM ANIMATIONS
-      Tailwind's built-in animate-spin, animate-pulse, animate-bounce
-      cover most things, but we need a few custom ones:
-    */
-
-    /* Card slides up + fades in on page load */
     @keyframes cardIn {
       from { opacity: 0; transform: translateY(24px); }
       to   { opacity: 1; transform: translateY(0); }
     }
     .card-in { animation: cardIn 0.5s cubic-bezier(0.16,1,0.3,1) both; }
 
-    /* Form panel fades + slides when switching tabs */
     @keyframes panelIn {
       from { opacity: 0; transform: translateY(8px); }
       to   { opacity: 1; transform: translateY(0); }
     }
     .panel-in { animation: panelIn 0.25s ease both; }
 
-    /* Logo glow pulse (stronger than Tailwind's animate-pulse) */
     @keyframes glow {
-      0%,100% { filter: drop-shadow(0 0 8px rgba(91,33,245,0.4)); }
-      50%      { filter: drop-shadow(0 0 22px rgba(91,33,245,0.75)); }
+      0%,100% { filter: drop-shadow(0 0 12px rgba(124,58,255,0.5)); }
+      50%      { filter: drop-shadow(0 0 28px rgba(124,58,255,0.85)); }
     }
     .logo-glow { animation: glow 3s ease-in-out infinite; }
 
-    /* Shimmer sweep on the submit button */
     @keyframes shimmer {
       0%   { left: -100%; }
-      100% { left: 220%;  }
+      100% { left: 220%; }
     }
     .shimmer {
       position: absolute; top: 0; left: -100%;
@@ -132,254 +108,96 @@
       animation: shimmer 3s infinite;
     }
 
-    /* Orbit rings for the pending screen spinner */
     @keyframes spinRing { to { transform: rotate(360deg); } }
     .ring-1 { animation: spinRing 1.4s linear infinite; }
     .ring-2 { animation: spinRing 2s   linear infinite reverse; }
     .ring-3 { animation: spinRing 2.8s linear infinite; }
 
-    /* Gradient button background (Tailwind's purple doesn't match exactly) */
     .btn-purple {
       background: linear-gradient(135deg, #5B21F5, #7C3AFF);
-      box-shadow: 0 4px 18px rgba(91,33,245,0.35);
+      box-shadow: 0 4px 18px rgba(91,33,245,0.5);
       transition: transform 0.2s, box-shadow 0.2s;
     }
-    .btn-purple:hover  { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(91,33,245,0.5); }
+    .btn-purple:hover  { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(91,33,245,0.7); }
     .btn-purple:active { transform: translateY(0); }
 
-    /* Tab active indicator */
-    .tab-on  { color: #5B21F5; border-bottom: 2px solid #5B21F5; font-weight: 600; }
-    .tab-off { color: #8B7BAE; border-bottom: 2px solid transparent; }
+    .tab-on  { color: #A78BFA; border-bottom: 2px solid #7C3AFF; font-weight: 600; }
+    .tab-off { color: rgba(167,139,250,0.5); border-bottom: 2px solid transparent; }
 
-    /* Show/hide helpers toggled by JS */
     .hidden-panel { display: none; }
     .show-panel   { display: block; }
-    #pending-screen         { display: none; }
-    #pending-screen.show    { display: flex; }
+    #pending-screen      { display: none; }
+    #pending-screen.show { display: flex; }
   </style>
 </head>
 
-<!--
-  BODY
-  bg: light lavender-grey (#EEECF5 matches Leanios app background)
-  overflow-hidden: prevents scrollbars from the 3D canvas
--->
-<body style="background:#EEECF5;" class="min-h-screen overflow-hidden relative">
-
-  <!-- Three.js canvas — rendered behind everything by CSS above -->
+<body style="background:#0D0820;" class="min-h-screen overflow-hidden relative">
   <canvas id="canvas3d"></canvas>
 
-  <!--
-    PAGE WRAPPER
-    relative z-10 → sits above the 3D canvas
-    flex flex-col min-h-screen → topbar stacked above centered content
-  -->
   <div class="relative z-10 flex flex-col min-h-screen" id="auth-page">
 
-    <!--
-      ══ TOPBAR ══════════════════════════════════════════════
-      bg-white            → white background
-      flex items-center   → vertically center all children
-      justify-between     → logo on left, icon on right
-      px-6 h-14           → 24px padding, 56px height
-      border-b-2          → bottom border
-      border-purple-700   → purple color matching brand
-    ════════════════════════════════════════════════════════ -->
-    <header class="bg-white flex items-center justify-between px-6 h-14 border-b-2 border-purple-700">
-
-      <!-- Left side: LN logo + "Leanios" text -->
-      <!-- flex items-center gap-2 → side by side with 8px gap -->
-      <div class="flex items-center gap-2">
-
-        <!--
-          LN LOGO SVG (topbar, small)
-          Purple rounded square with bold white "LN" text.
-          Using SVG text element for crisp rendering at any size.
-        -->
-        <svg width="34" height="34" viewBox="0 0 40 40" fill="none">
-          <!-- Purple background square with rounded corners -->
-          <rect width="40" height="40" rx="7" fill="#5B21F5"/>
-          <!-- Bold white LN text, centered -->
-          <text x="50%" y="50%"
-                dominant-baseline="central"
-                text-anchor="middle"
-                font-family="Arial, sans-serif"
-                font-weight="900"
-                font-size="16"
-                fill="white"
-                letter-spacing="-0.5">LN</text>
-        </svg>
-
-        <!-- "Leanios" brand name — Syne font, bold, dark -->
-        <span style="font-family:'Syne',sans-serif;" class="font-bold text-lg text-gray-900">
+    <!-- TOPBAR -->
+    <header style="background:rgba(13,8,32,0.95); border-bottom:1px solid rgba(124,58,255,0.3);"
+            class="flex items-center justify-between px-6 h-14">
+      <div class="flex items-center gap-3">
+        <img src="data:image/jpeg;base64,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" alt="LN" class="logo-glow"
+             style="width:36px;height:36px;border-radius:8px;object-fit:cover;"/>
+        <span style="font-family:'Syne',sans-serif;color:#E2D9F3;font-weight:700;font-size:18px;letter-spacing:-0.3px;">
           Leanios
         </span>
       </div>
-
-      <!-- Right side: small decorative LN icon (same design, slightly smaller) -->
-      <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
-        <rect width="40" height="40" rx="7" fill="#5B21F5"/>
-        <text x="50%" y="50%"
-              dominant-baseline="central"
-              text-anchor="middle"
-              font-family="Arial, sans-serif"
-              font-weight="900"
-              font-size="16"
-              fill="white"
-              letter-spacing="-0.5">LN</text>
-      </svg>
-
+      <img src="data:image/jpeg;base64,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" alt="LN"
+           style="width:32px;height:32px;border-radius:7px;object-fit:cover;opacity:0.7;"/>
     </header>
-    <!-- END TOPBAR -->
 
-    <!--
-      ══ MAIN CONTENT ════════════════════════════════════════
-      flex-1         → fills remaining vertical space
-      flex           → enables centering
-      items-center   → vertical center
-      justify-center → horizontal center
-      p-5            → padding so card doesn't touch screen edges
-    ════════════════════════════════════════════════════════ -->
     <main class="flex-1 flex items-center justify-center p-5">
 
-      <!--
-        ══ AUTH CARD ═══════════════════════════════════════════
-        w-full max-w-md   → full width up to 448px max
-        bg-white          → white background
-        rounded           → slight border radius
-        px-12 py-10       → 48px horizontal, 40px vertical padding
-        card-in           → our custom slide-up entrance animation
-        shadow-lg         → Tailwind's large shadow
-      ══════════════════════════════════════════════════════ -->
-      <div class="w-full max-w-md bg-white rounded px-12 py-10 card-in shadow-lg">
+      <!-- AUTH CARD -->
+      <div style="background:rgba(22,12,50,0.9);border:1px solid rgba(124,58,255,0.25);backdrop-filter:blur(20px);"
+           class="w-full max-w-md rounded-2xl px-12 py-10 card-in shadow-2xl">
 
-        <!--
-          CARD HEADER
-          text-center → centers the title and logo
-          mb-7        → 28px bottom margin
-        -->
         <div class="text-center mb-7">
-
-          <!-- "Se connecter" title — Syne font, semi-bold -->
-          <p style="font-family:'Syne',sans-serif;"
-             class="font-semibold text-gray-900 mb-5 text-sm tracking-wide">
+          <p style="font-family:'Syne',sans-serif;color:rgba(167,139,250,0.7);"
+             class="font-semibold mb-5 text-sm tracking-wide">
             Sign In to Your Account
           </p>
-
-          <!--
-            BIG LN LOGO (card center)
-            inline-block → respects text-center
-            logo-glow    → our custom pulsing glow animation
-          -->
-          <svg class="inline-block logo-glow" width="64" height="64" viewBox="0 0 64 64" fill="none">
-            <!-- Purple background -->
-            <rect width="64" height="64" rx="11" fill="#5B21F5"/>
-            <!-- Bold LN text, centered and large -->
-            <text x="50%" y="50%"
-                  dominant-baseline="central"
-                  text-anchor="middle"
-                  font-family="Arial, sans-serif"
-                  font-weight="900"
-                  font-size="26"
-                  fill="white"
-                  letter-spacing="-1">LN</text>
-          </svg>
+          <img src="data:image/jpeg;base64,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" alt="LN" class="inline-block logo-glow"
+               style="width:72px;height:72px;border-radius:14px;object-fit:cover;"/>
         </div>
-        <!-- END CARD HEADER -->
 
-        <!--
-          TABS: "Sign In" and "Create Account"
-          flex          → side by side
-          border-b      → light divider line below both tabs
-          border-gray-200
-          mb-7          → space below before the form
-        -->
-        <div class="flex border-b border-gray-200 mb-7">
-
-          <!--
-            Each tab button:
-            flex-1       → equal width
-            py-3         → vertical padding
-            text-sm      → small text
-            border-b-2   → bottom border (colored when active via JS)
-            -mb-px       → overlap the container's border-b so active tab connects
-            transition   → smooth color change
-            tab-on/tab-off → toggled by JS switchTab()
-          -->
-          <button id="tab-login"
-                  class="flex-1 py-3 text-sm -mb-px transition tab-on"
-                  onclick="switchTab('login')">
-            Sign In
-          </button>
-          <button id="tab-signup"
-                  class="flex-1 py-3 text-sm -mb-px transition tab-off"
-                  onclick="switchTab('signup')">
-            Create Account
-          </button>
+        <!-- TABS -->
+        <div style="border-bottom:1px solid rgba(124,58,255,0.2);" class="flex mb-7">
+          <button id="tab-login"  class="flex-1 py-3 text-sm -mb-px transition tab-on"  onclick="switchTab('login')">Sign In</button>
+          <button id="tab-signup" class="flex-1 py-3 text-sm -mb-px transition tab-off" onclick="switchTab('signup')">Create Account</button>
         </div>
-        <!-- END TABS -->
 
-        <!--
-          ALERT BOX
-          Hidden by default (hidden class).
-          JS calls showAlert() which removes 'hidden' and sets content.
-          rounded p-3 text-sm flex items-center gap-2 → layout
-          Color classes are swapped by JS depending on error/success.
-        -->
-        <div id="alert-box"
-             class="hidden rounded p-3 text-sm flex items-center gap-2 mb-5">
-          <!-- Icon — SVG warning circle -->
+        <!-- ALERT -->
+        <div id="alert-box" class="hidden rounded p-3 text-sm flex items-center gap-2 mb-5">
           <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="flex-shrink-0">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="8"  x2="12"   y2="12"/>
-            <line x1="12" y1="16" x2="12.01" y2="16"/>
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
-          <!-- Message text set by JS -->
           <span id="alert-msg"></span>
         </div>
 
-        <!-- ══════════════════════════════════════════════════
-             LOGIN FORM PANEL
-             show-panel → visible by default
-             panel-in   → slide-in animation when switching tabs
-        ══════════════════════════════════════════════════ -->
+        <!-- LOGIN PANEL -->
         <div id="panel-login" class="show-panel panel-in">
 
-          <!-- Email field -->
-          <!-- mb-5 → 20px gap between fields -->
-          <div class="mb-5">
-            <!-- Label: uppercase, tiny, muted purple-grey -->
-            <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
-              Email Address
-            </label>
-            <!-- Underline-style input (custom CSS class) -->
-            <input type="email"
-                   id="login-email"
-                   class="input-line"
-                   placeholder="you@company.com"
-                   autocomplete="email"/>
+          <div class="mb-6">
+            <label class="block text-xs font-medium mb-2 tracking-wide uppercase"
+                   style="color:rgba(167,139,250,0.6);letter-spacing:0.08em;">Email Address</label>
+            <input type="email" id="login-email" class="input-line"
+                   placeholder="you@company.com" autocomplete="email"/>
           </div>
 
-          <!-- Password field with show/hide toggle -->
           <div class="mb-3">
-            <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
-              Password
-            </label>
-            <!-- relative → so the eye button can be positioned inside -->
+            <label class="block text-xs font-medium mb-2 tracking-wide uppercase"
+                   style="color:rgba(167,139,250,0.6);letter-spacing:0.08em;">Password</label>
             <div class="relative">
-              <input type="password"
-                     id="login-pass"
-                     class="input-line pr"
-                     placeholder="••••••••"
-                     autocomplete="current-password"/>
-              <!--
-                Eye button: absolute right-0 top-1/2 -translate-y-1/2
-                Calls togglePass() to switch between text/password types.
-              -->
-              <button type="button"
-                      onclick="togglePass('login-pass', this)"
-                      class="absolute right-0 top-1/2 transform -translate-y-1/2 text-purple-300 hover:text-purple-600 transition">
-                <!-- Eye open icon -->
+              <input type="password" id="login-pass" class="input-line pr"
+                     placeholder="••••••••" autocomplete="current-password"/>
+              <button type="button" onclick="togglePass('login-pass', this)"
+                      class="absolute right-0 top-1/2 transform -translate-y-1/2 transition"
+                      style="color:rgba(167,139,250,0.5);background:none;border:none;cursor:pointer;">
                 <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                   <circle cx="12" cy="12" r="3"/>
@@ -388,16 +206,9 @@
             </div>
           </div>
 
-          <!--
-            OPTIONS ROW
-            flex items-center justify-between → checkbox left, link right
-            mt-2 mb-7 → spacing
-          -->
-          <div class="flex items-center justify-between mt-2 mb-7">
-
-            <!-- "Remember me" custom checkbox -->
-            <!-- flex items-center gap-2 cursor-pointer → clickable row -->
-            <label class="flex items-center gap-2 cursor-pointer text-xs text-purple-400">
+          <div class="flex items-center justify-between mt-3 mb-8">
+            <label class="flex items-center gap-2 cursor-pointer text-xs"
+                   style="color:rgba(167,139,250,0.6);">
               <input type="checkbox" id="remember-me" class="cb-input"/>
               <span class="cb-box">
                 <svg width="9" height="7" fill="none" stroke="white" stroke-width="2.5" viewBox="0 0 9 7">
@@ -406,448 +217,231 @@
               </span>
               Remember me
             </label>
-
-            <a href="#"
-               onclick="showForgot(event)"
-               class="text-xs text-purple-600 hover:text-purple-400 transition">
-              Forgot password?
-            </a>
+            <a href="#" onclick="showForgot(event)" class="text-xs transition"
+               style="color:#A78BFA;">Forgot password?</a>
           </div>
 
-          <!--
-            SUBMIT BUTTON
-            block mx-auto         → centered
-            px-10 py-3            → pill padding
-            rounded-full          → fully pill-shaped (Tailwind utility)
-            text-white font-semibold text-xs tracking-widest uppercase → text style
-            relative overflow-hidden → needed for shimmer child element
-            btn-purple            → our custom gradient + hover animation
-          -->
           <button onclick="handleLogin()"
                   class="block mx-auto px-10 py-3 rounded-full text-white font-semibold
                          text-xs tracking-widest uppercase relative overflow-hidden btn-purple">
-            <!-- Animated light sweep across the button -->
-            <span class="shimmer"></span>
-            SIGN IN
+            <span class="shimmer"></span>SIGN IN
           </button>
-
-          <!-- Switch to signup tab -->
-          <p class="text-center text-xs text-purple-400 mt-4">
+          <p class="text-center text-xs mt-4" style="color:rgba(167,139,250,0.5);">
             No account?
-            <a href="#" onclick="switchTab('signup')" class="text-purple-600 hover:underline">
-              Create one
-            </a>
+            <a href="#" onclick="switchTab('signup')" style="color:#A78BFA;" class="hover:underline">Create one</a>
           </p>
-
         </div>
-        <!-- END LOGIN PANEL -->
 
-        <!-- ══════════════════════════════════════════════════
-             SIGNUP FORM PANEL
-             hidden-panel → hidden by default, shown when tab clicked
-        ══════════════════════════════════════════════════ -->
+        <!-- SIGNUP PANEL -->
         <div id="panel-signup" class="hidden-panel">
-
-          <!--
-            Two-column grid for First / Last name
-            grid grid-cols-2 gap-4 → side by side with gap
-          -->
           <div class="grid grid-cols-2 gap-4 mb-5">
             <div>
-              <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
-                First Name
-              </label>
+              <label class="block text-xs font-medium mb-2 tracking-wide uppercase"
+                     style="color:rgba(167,139,250,0.6);letter-spacing:0.08em;">First Name</label>
               <input type="text" id="signup-first" class="input-line" placeholder="John"/>
             </div>
             <div>
-              <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
-                Last Name
-              </label>
+              <label class="block text-xs font-medium mb-2 tracking-wide uppercase"
+                     style="color:rgba(167,139,250,0.6);letter-spacing:0.08em;">Last Name</label>
               <input type="text" id="signup-last" class="input-line" placeholder="Doe"/>
             </div>
           </div>
-
-          <!-- Work email -->
           <div class="mb-5">
-            <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
-              Work Email
-            </label>
+            <label class="block text-xs font-medium mb-2 tracking-wide uppercase"
+                   style="color:rgba(167,139,250,0.6);letter-spacing:0.08em;">Work Email</label>
             <input type="email" id="signup-email" class="input-line" placeholder="you@company.com"/>
           </div>
-
-          <!-- Company name -->
           <div class="mb-5">
-            <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
-              Company Name
-            </label>
+            <label class="block text-xs font-medium mb-2 tracking-wide uppercase"
+                   style="color:rgba(167,139,250,0.6);letter-spacing:0.08em;">Company Name</label>
             <input type="text" id="signup-company" class="input-line" placeholder="Acme Manufacturing Co."/>
           </div>
-
-          <!-- Password with live strength meter -->
           <div class="mb-7">
-            <label class="block text-xs font-medium text-purple-400 mb-1 tracking-wide">
-              Password
-            </label>
+            <label class="block text-xs font-medium mb-2 tracking-wide uppercase"
+                   style="color:rgba(167,139,250,0.6);letter-spacing:0.08em;">Password</label>
             <div class="relative">
-              <input type="password"
-                     id="signup-pass"
-                     class="input-line pr"
-                     placeholder="Create a strong password"
-                     oninput="checkStrength(this.value)"/>
-              <button type="button"
-                      onclick="togglePass('signup-pass', this)"
-                      class="absolute right-0 top-1/2 transform -translate-y-1/2 text-purple-300 hover:text-purple-600 transition">
+              <input type="password" id="signup-pass" class="input-line pr"
+                     placeholder="Create a strong password" oninput="checkStrength(this.value)"/>
+              <button type="button" onclick="togglePass('signup-pass', this)"
+                      class="absolute right-0 top-1/2 transform -translate-y-1/2 transition"
+                      style="color:rgba(167,139,250,0.5);background:none;border:none;cursor:pointer;">
                 <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                   <circle cx="12" cy="12" r="3"/>
                 </svg>
               </button>
             </div>
-
-            <!--
-              STRENGTH BAR
-              hidden by default, JS adds flex class to show it
-              flex gap-1 mt-2 → 4 segments side by side
-            -->
-            <div id="strength-bar" class="hidden mt-2 gap-1" style="display:none;">
-              <!-- 4 color segments filled by JS checkStrength() -->
-              <div class="seg" id="seg1"></div>
-              <div class="seg" id="seg2"></div>
-              <div class="seg" id="seg3"></div>
-              <div class="seg" id="seg4"></div>
+            <div id="strength-bar" class="mt-2 gap-1" style="display:none;">
+              <div class="seg" id="seg1"></div><div class="seg" id="seg2"></div>
+              <div class="seg" id="seg3"></div><div class="seg" id="seg4"></div>
             </div>
-            <!-- Label: e.g. "Password strength: Good" — set by JS -->
-            <p id="strength-label" class="text-xs mt-1" style="color:#8B7BAE;"></p>
+            <p id="strength-label" class="text-xs mt-1" style="color:rgba(167,139,250,0.6);"></p>
           </div>
-
-          <!-- Signup submit button -->
           <button onclick="handleSignup()"
                   class="block mx-auto px-10 py-3 rounded-full text-white font-semibold
                          text-xs tracking-widest uppercase relative overflow-hidden btn-purple">
-            <span class="shimmer"></span>
-            REQUEST ACCESS
+            <span class="shimmer"></span>REQUEST ACCESS
           </button>
-
-          <!-- Terms text -->
-          <p class="text-center text-xs text-purple-400 mt-4 leading-relaxed">
+          <p class="text-center text-xs mt-4 leading-relaxed" style="color:rgba(167,139,250,0.5);">
             By creating an account you agree to our
-            <a href="#" class="text-purple-600 hover:underline">Terms of Service</a>
-            &amp;
-            <a href="#" class="text-purple-600 hover:underline">Privacy Policy</a>
+            <a href="#" style="color:#A78BFA;" class="hover:underline">Terms of Service</a> &amp;
+            <a href="#" style="color:#A78BFA;" class="hover:underline">Privacy Policy</a>
           </p>
-
         </div>
-        <!-- END SIGNUP PANEL -->
 
       </div>
-      <!-- END AUTH CARD -->
-
     </main>
-    <!-- END MAIN -->
-
   </div>
-  <!-- END PAGE WRAPPER -->
 
-  <!--
-    ══════════════════════════════════════════════════════════════
-    PENDING APPROVAL SCREEN
-    Full-screen overlay shown after form submission.
-    fixed inset-0  → covers entire viewport
-    z-50           → above everything else
-    flex flex-col items-center justify-center → centered content
-    text-center    → center all text
-    p-10           → padding
-    show class added by JS to display it
-    ══════════════════════════════════════════════════════════════
-  -->
-  <div id="pending-screen"
-       class="fixed inset-0 z-50 flex-col items-center justify-center text-center p-10"
-       style="background:#EEECF5;">
-
-    <!--
-      ORBIT SPINNER
-      relative w-28 h-28 → 112px container
-      mb-8               → space below spinner
-      Each ring is absolute inset-X, rounded-full, border-2
-      with different colors and speeds (ring-1/2/3 CSS animations)
-    -->
+  <!-- PENDING SCREEN -->
+  <div id="pending-screen" class="fixed inset-0 z-50 flex-col items-center justify-center text-center p-10"
+       style="background:rgba(13,8,32,0.97);">
     <div class="relative w-28 h-28 mb-8">
-
-      <!-- Outer ring: purple top border, spins clockwise 1.4s -->
       <div class="ring-1 absolute inset-0 rounded-full border-2 border-transparent"
            style="border-top-color:#5B21F5;"></div>
-
-      <!-- Middle ring: lavender right border, spins counter-clockwise 2s -->
       <div class="ring-2 absolute rounded-full border-2 border-transparent"
-           style="inset:12px; border-right-color:#A78BFA;"></div>
-
-      <!-- Inner ring: faint purple bottom border, spins clockwise 2.8s -->
+           style="inset:12px;border-right-color:#A78BFA;"></div>
       <div class="ring-3 absolute rounded-full border-2 border-transparent"
-           style="inset:24px; border-bottom-color:rgba(91,33,245,0.3);"></div>
-
-      <!--
-        Center circle with LN icon
-        absolute inset-9 → fills inside the inner ring
-        rounded-full     → circle shape
-        flex items-center justify-center → centers the LN svg
-        Gradient background via inline style
-      -->
-      <div class="absolute rounded-full flex items-center justify-center"
-           style="inset:36px; background:linear-gradient(135deg,#5B21F5,#7C3AFF);">
-        <svg width="22" height="22" viewBox="0 0 40 40" fill="none">
-          <text x="50%" y="50%"
-                dominant-baseline="central"
-                text-anchor="middle"
-                font-family="Arial, sans-serif"
-                font-weight="900"
-                font-size="16"
-                fill="white"
-                letter-spacing="-0.5">LN</text>
-        </svg>
+           style="inset:24px;border-bottom-color:rgba(91,33,245,0.3);"></div>
+      <div class="absolute rounded-full flex items-center justify-center overflow-hidden"
+           style="inset:36px;background:linear-gradient(135deg,#5B21F5,#7C3AFF);">
+        <img src="data:image/jpeg;base64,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" alt="LN" style="width:100%;height:100%;object-fit:cover;"/>
       </div>
-
     </div>
-    <!-- END ORBIT SPINNER -->
-
-    <!-- Title -->
-    <h2 style="font-family:'Syne',sans-serif;"
-        class="text-2xl font-bold text-gray-900 mb-3">
+    <h2 style="font-family:'Syne',sans-serif;color:#E2D9F3;" class="text-2xl font-bold mb-3">
       Access Request Submitted
     </h2>
-
-    <!--
-      Dynamic message — updated by JS showPending()
-      based on whether user logged in or signed up
-    -->
-    <p id="pending-msg"
-       class="text-sm text-purple-400 max-w-sm mx-auto leading-relaxed mb-7">
+    <p id="pending-msg" class="text-sm max-w-sm mx-auto leading-relaxed mb-7"
+       style="color:rgba(167,139,250,0.7);">
       Your request has been sent to the enterprise administrator.
-      You'll receive an email once access is granted.
     </p>
-
-    <!--
-      STATUS BADGE
-      inline-flex items-center gap-2 → dot + text side by side
-      bg-white rounded-full px-5 py-2 → pill shape
-      text-sm text-purple-600        → purple text
-      shadow                         → subtle shadow
-    -->
-    <div class="inline-flex items-center gap-2 bg-white rounded-full px-5 py-2
-                text-sm text-purple-600 shadow">
-      <!-- Blinking dot — animate-pulse is Tailwind's built-in pulse animation -->
-      <span class="w-2 h-2 rounded-full bg-purple-600 animate-pulse inline-block"></span>
+    <div class="inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm shadow"
+         style="background:rgba(22,12,50,0.9);border:1px solid rgba(124,58,255,0.3);color:#A78BFA;">
+      <span class="w-2 h-2 rounded-full bg-purple-500 animate-pulse inline-block"></span>
       Waiting for enterprise approval
     </div>
-
-    <!--
-      MODULE CHIPS — greyed out, shows which MES modules they'll get access to
-      flex flex-wrap justify-center gap-2 mt-6 → wrapping row of chips
-      opacity-40 → faded/greyed appearance
-    -->
-    <div class="flex flex-wrap justify-content gap-2 mt-6 opacity-40 max-w-sm mx-auto justify-center">
-      <!-- Each chip: small pill with border -->
-      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">INVENTORY</span>
-      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">ORDERS</span>
-      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">PRODUCTION</span>
-      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">SUPPLY</span>
-      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">IoT</span>
-      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">PORTALS</span>
-      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">QUALITY CONTROL</span>
-      <span class="px-3 py-1 rounded-full border border-purple-200 text-xs text-purple-400 font-medium tracking-wide">PERFORMANCE ANALYSIS</span>
+    <div class="flex flex-wrap justify-center gap-2 mt-6 opacity-40 max-w-sm mx-auto">
+      <span class="px-3 py-1 rounded-full border text-xs font-medium tracking-wide"
+            style="border-color:rgba(124,58,255,0.4);color:rgba(167,139,250,0.8);">INVENTORY</span>
+      <span class="px-3 py-1 rounded-full border text-xs font-medium tracking-wide"
+            style="border-color:rgba(124,58,255,0.4);color:rgba(167,139,250,0.8);">ORDERS</span>
+      <span class="px-3 py-1 rounded-full border text-xs font-medium tracking-wide"
+            style="border-color:rgba(124,58,255,0.4);color:rgba(167,139,250,0.8);">PRODUCTION</span>
+      <span class="px-3 py-1 rounded-full border text-xs font-medium tracking-wide"
+            style="border-color:rgba(124,58,255,0.4);color:rgba(167,139,250,0.8);">SUPPLY</span>
+      <span class="px-3 py-1 rounded-full border text-xs font-medium tracking-wide"
+            style="border-color:rgba(124,58,255,0.4);color:rgba(167,139,250,0.8);">IoT</span>
+      <span class="px-3 py-1 rounded-full border text-xs font-medium tracking-wide"
+            style="border-color:rgba(124,58,255,0.4);color:rgba(167,139,250,0.8);">PORTALS</span>
+      <span class="px-3 py-1 rounded-full border text-xs font-medium tracking-wide"
+            style="border-color:rgba(124,58,255,0.4);color:rgba(167,139,250,0.8);">QUALITY CONTROL</span>
+      <span class="px-3 py-1 rounded-full border text-xs font-medium tracking-wide"
+            style="border-color:rgba(124,58,255,0.4);color:rgba(167,139,250,0.8);">PERFORMANCE ANALYSIS</span>
     </div>
-
-    <!--
-      BACK BUTTON
-      mt-8 px-8 py-2 → spacing and padding
-      rounded-full   → pill shape
-      border border-purple-300 → outlined style
-      text-purple-600 → purple text
-      hover:bg-purple-600 hover:text-white → fills on hover (Tailwind hover utility)
-      transition     → smooth hover animation
-    -->
     <button onclick="backToAuth()"
-            class="mt-8 px-8 py-2 rounded-full border border-purple-300
-                   text-purple-600 text-sm font-semibold
-                   hover:bg-purple-600 hover:text-white transition">
+            class="mt-8 px-8 py-2 rounded-full text-sm font-semibold transition"
+            style="border:1px solid rgba(124,58,255,0.4);color:#A78BFA;background:transparent;">
       ← Back to Login
     </button>
-
   </div>
-  <!-- END PENDING SCREEN -->
 
-  <!--
-    BACK ARROW (bottom-left corner)
-    Matches the purple circle arrow in the Leanios app screenshots.
-    fixed bottom-6 left-6 → pinned to bottom-left
-    w-10 h-10 rounded-full → circle shape
-    flex items-center justify-content → centers the arrow icon
-    bg-purple-600          → purple fill
-    shadow-lg              → shadow
-    hover:scale-110        → grows slightly on hover (Tailwind transform)
-    transition             → smooth animation
-  -->
+  <!-- BACK ARROW -->
   <div onclick="history.back()"
-       class="fixed bottom-6 left-6 w-10 h-10 rounded-full
-              flex items-center justify-center
-              bg-purple-600 shadow-lg cursor-pointer z-20
-              hover:scale-110 transition transform">
+       class="fixed bottom-6 left-6 w-10 h-10 rounded-full flex items-center justify-center
+              shadow-lg cursor-pointer z-20 hover:scale-110 transition transform"
+       style="background:linear-gradient(135deg,#5B21F5,#7C3AFF);">
     <svg width="18" height="18" fill="none" stroke="white" stroke-width="2.5" viewBox="0 0 24 24">
       <path d="M15 18l-6-6 6-6"/>
     </svg>
   </div>
 
-
   <script>
-  /*
-    ════════════════════════════════════════════════════════════════
-    THREE.JS — 3D ANIMATED BACKGROUND
-    Runs in an IIFE (self-executing function) to keep all variables
-    private and not pollute the global scope.
-    ════════════════════════════════════════════════════════════════
-  */
   (function () {
-
-    /* RENDERER — draws WebGL onto the canvas element */
     const canvas   = document.getElementById('canvas3d');
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); // Max 2x for performance
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(innerWidth, innerHeight);
-
-    /* SCENE + CAMERA */
     const scene  = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
-    camera.position.set(0, 0, 7); // 7 units back from center
-
-    /* SHAPES — 10 wireframe geometric shapes scattered across the scene */
-    const shapes  = [];
+    camera.position.set(0, 0, 7);
+    const shapes = [];
     const geoList = [
-      new THREE.OctahedronGeometry(0.5),    // 8-sided diamond
-      new THREE.IcosahedronGeometry(0.4),   // 20-sided sphere-like
-      new THREE.TetrahedronGeometry(0.55),  // 4-sided pyramid
-      new THREE.BoxGeometry(0.55, 0.55, 0.55), // Cube
-      new THREE.OctahedronGeometry(0.3),
-      new THREE.IcosahedronGeometry(0.5),
-      new THREE.TetrahedronGeometry(0.35),
-      new THREE.BoxGeometry(0.4, 0.4, 0.4),
-      new THREE.OctahedronGeometry(0.42),
-      new THREE.IcosahedronGeometry(0.28),
+      new THREE.OctahedronGeometry(0.5),  new THREE.IcosahedronGeometry(0.4),
+      new THREE.TetrahedronGeometry(0.55),new THREE.BoxGeometry(0.55,0.55,0.55),
+      new THREE.OctahedronGeometry(0.3),  new THREE.IcosahedronGeometry(0.5),
+      new THREE.TetrahedronGeometry(0.35),new THREE.BoxGeometry(0.4,0.4,0.4),
+      new THREE.OctahedronGeometry(0.42), new THREE.IcosahedronGeometry(0.28),
     ];
-
-    /* Purple color palette — cycles through for each shape */
-    const colors = [0x7C3AFF, 0xA78BFA, 0x8B5CF6, 0x6D28D9, 0xC4B5FD];
-
-    geoList.forEach((geo, i) => {
+    const colors = [0x7C3AFF,0xA78BFA,0x8B5CF6,0x6D28D9,0xC4B5FD];
+    geoList.forEach((geo,i) => {
       const mat  = new THREE.MeshStandardMaterial({
-        color: colors[i % colors.length],
-        wireframe: true,      // Only edges, no solid faces
-        transparent: true,
-        opacity: 0.15 + Math.random() * 0.12,
+        color: colors[i % colors.length], wireframe: true,
+        transparent: true, opacity: 0.2 + Math.random() * 0.15
       });
       const mesh = new THREE.Mesh(geo, mat);
-
-      /* Random position spread across the scene */
       mesh.position.set(
-        (Math.random() - 0.5) * 16,
-        (Math.random() - 0.5) * 10,
-        (Math.random() - 0.5) * 3 - 1
+        (Math.random()-0.5)*16,
+        (Math.random()-0.5)*10,
+        (Math.random()-0.5)*3-1
       );
-      mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
-
-      /* Store mesh with its rotation speed and random rotation axis */
+      mesh.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, 0);
       shapes.push({
-        mesh,
-        speed: 0.003 + Math.random() * 0.004,
-        axis: new THREE.Vector3(Math.random(), Math.random(), Math.random()).normalize(),
+        mesh, speed: 0.003 + Math.random()*0.004,
+        axis: new THREE.Vector3(Math.random(),Math.random(),Math.random()).normalize()
       });
       scene.add(mesh);
     });
-
-    /* LIGHTS — needed for MeshStandardMaterial to show color */
-    scene.add(new THREE.AmbientLight(0xA78BFA, 1)); // Soft lavender ambient
-    const pt = new THREE.PointLight(0x7C3AFF, 1.5, 25); // Moving purple point light
-    pt.position.set(5, 5, 5);
+    scene.add(new THREE.AmbientLight(0x7C3AFF, 0.8));
+    const pt = new THREE.PointLight(0x7C3AFF, 2, 25);
+    pt.position.set(5,5,5);
     scene.add(pt);
-
-    /* PARTICLES — 120 tiny dots for depth/atmosphere */
     const pGeo = new THREE.BufferGeometry();
-    const pPos = new Float32Array(120 * 3);
-    for (let i = 0; i < 360; i++) pPos[i] = (Math.random() - 0.5) * 22;
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pPos = new Float32Array(120*3);
+    for (let i=0;i<360;i++) pPos[i]=(Math.random()-0.5)*22;
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3));
     scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({
-      color: 0xA78BFA, size: 0.05, transparent: true, opacity: 0.3
+      color:0x7C3AFF, size:0.06, transparent:true, opacity:0.5
     })));
-
-    /* MOUSE PARALLAX — camera follows mouse slightly for depth effect */
-    let mx = 0, my = 0;
+    let mx=0, my=0;
     document.addEventListener('mousemove', e => {
-      mx = (e.clientX / innerWidth  - 0.5) * 0.4;
-      my = (e.clientY / innerHeight - 0.5) * 0.4;
+      mx=(e.clientX/innerWidth -0.5)*0.4;
+      my=(e.clientY/innerHeight-0.5)*0.4;
     });
-
-    /* Resize handler */
     window.addEventListener('resize', () => {
-      camera.aspect = innerWidth / innerHeight;
+      camera.aspect=innerWidth/innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth, innerHeight);
+      renderer.setSize(innerWidth,innerHeight);
     });
-
-    /* ANIMATION LOOP — runs ~60fps */
-    let t = 0;
-    (function loop() {
-      requestAnimationFrame(loop);
-      t += 0.008;
-      shapes.forEach(s => s.mesh.rotateOnAxis(s.axis, s.speed)); // Rotate shapes
-      camera.position.x += (mx - camera.position.x) * 0.04;     // Smooth parallax X
-      camera.position.y += (-my - camera.position.y) * 0.04;    // Smooth parallax Y
+    let t=0;
+    (function loop(){
+      requestAnimationFrame(loop); t+=0.008;
+      shapes.forEach(s => s.mesh.rotateOnAxis(s.axis, s.speed));
+      camera.position.x += (mx - camera.position.x)*0.04;
+      camera.position.y += (-my - camera.position.y)*0.04;
       camera.lookAt(scene.position);
-      pt.position.set(Math.sin(t) * 7, Math.cos(t * 0.6) * 5, 5); // Orbit light
-      renderer.render(scene, camera);
+      pt.position.set(Math.sin(t)*7, Math.cos(t*0.6)*5, 5);
+      renderer.render(scene,camera);
     })();
-
   })();
 
-  /*
-    ════════════════════════════════════════════════════════════════
-    UI FUNCTIONS
-    ════════════════════════════════════════════════════════════════
-  */
-
-  /*
-    switchTab(tab)
-    Called when clicking "Sign In" or "Create Account" tab.
-    - Swaps tab-on / tab-off classes on the buttons
-    - Shows/hides the correct form panel
-    - Clears any alert message
-  */
   function switchTab(tab) {
-    const isLogin = tab === 'login';
-
-    /* Update tab button styles */
-    document.getElementById('tab-login').className =
-      `flex-1 py-3 text-sm -mb-px transition ${isLogin ? 'tab-on' : 'tab-off'}`;
-    document.getElementById('tab-signup').className =
-      `flex-1 py-3 text-sm -mb-px transition ${!isLogin ? 'tab-on' : 'tab-off'}`;
-
-    /* Show correct panel, hide the other */
-    document.getElementById('panel-login').className  = isLogin  ? 'show-panel panel-in' : 'hidden-panel';
-    document.getElementById('panel-signup').className = !isLogin ? 'show-panel panel-in' : 'hidden-panel';
-
+    const isLogin = tab==='login';
+    document.getElementById('tab-login').className  = `flex-1 py-3 text-sm -mb-px transition ${isLogin  ? 'tab-on':'tab-off'}`;
+    document.getElementById('tab-signup').className = `flex-1 py-3 text-sm -mb-px transition ${!isLogin ? 'tab-on':'tab-off'}`;
+    document.getElementById('panel-login').className  = isLogin  ? 'show-panel panel-in':'hidden-panel';
+    document.getElementById('panel-signup').className = !isLogin ? 'show-panel panel-in':'hidden-panel';
     hideAlert();
   }
 
-  /*
-    togglePass(inputId, button)
-    Switches password field between hidden (••••) and visible (text).
-    Also swaps the eye icon SVG to match the current state.
-  */
   function togglePass(id, btn) {
-    const inp  = document.getElementById(id);
-    const show = inp.type === 'password';
-    inp.type   = show ? 'text' : 'password';
-    /* Eye-slash when showing, normal eye when hidden */
+    const inp=document.getElementById(id);
+    const show=inp.type==='password';
+    inp.type=show?'text':'password';
     btn.innerHTML = show
       ? `<svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-           <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/>
+           <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94
+                    M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19
+                    m-6.72-1.07a3 3 0 11-4.24-4.24"/>
            <line x1="1" y1="1" x2="23" y2="23"/>
          </svg>`
       : `<svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -856,157 +450,85 @@
          </svg>`;
   }
 
-  /*
-    showAlert(message, type)
-    Displays the alert box with the given message.
-    type = 'error'   → red styling
-    type = 'success' → green styling
-  */
-  function showAlert(msg, type = 'error') {
-    const box = document.getElementById('alert-box');
-    /* Remove hidden, set color classes based on type */
-    box.className = type === 'error'
-      ? 'rounded p-3 text-sm flex items-center gap-2 mb-5 bg-red-50 border border-red-200 text-red-600'
-      : 'rounded p-3 text-sm flex items-center gap-2 mb-5 bg-green-50 border border-green-200 text-green-600';
+  function showAlert(msg, type='error') {
+    const box=document.getElementById('alert-box');
+    box.className = type==='error'
+      ? 'rounded p-3 text-sm flex items-center gap-2 mb-5 border text-red-300'
+      : 'rounded p-3 text-sm flex items-center gap-2 mb-5 border text-green-300';
+    box.style.background  = type==='error' ? 'rgba(127,29,29,0.4)' : 'rgba(20,83,45,0.4)';
+    box.style.borderColor = type==='error' ? 'rgba(239,68,68,0.4)' : 'rgba(34,197,94,0.4)';
     document.getElementById('alert-msg').textContent = msg;
   }
-
-  /* hideAlert — resets alert to hidden state */
   function hideAlert() {
-    document.getElementById('alert-box').className = 'hidden';
+    const box=document.getElementById('alert-box');
+    box.className='hidden';
+    box.style.background='';
+    box.style.borderColor='';
   }
 
-  /*
-    checkStrength(value)
-    Called on every keystroke in the signup password field.
-    Scores 0–4 based on: length, uppercase, number, special char.
-    Colors the 4 segments accordingly.
-  */
   function checkStrength(val) {
-    const bar = document.getElementById('strength-bar');
-    const lbl = document.getElementById('strength-label');
-    if (!val) { bar.style.display = 'none'; lbl.textContent = ''; return; }
-
-    bar.style.display = 'flex'; /* Show the bar */
-
-    /* Calculate score */
-    let score = 0;
-    if (val.length >= 8)          score++;
-    if (/[A-Z]/.test(val))        score++;
-    if (/[0-9]/.test(val))        score++;
+    const bar=document.getElementById('strength-bar');
+    const lbl=document.getElementById('strength-label');
+    if (!val) { bar.style.display='none'; lbl.textContent=''; return; }
+    bar.style.display='flex';
+    let score=0;
+    if (val.length>=8) score++;
+    if (/[A-Z]/.test(val)) score++;
+    if (/[0-9]/.test(val)) score++;
     if (/[^A-Za-z0-9]/.test(val)) score++;
-
-    const cls   = score <= 1 ? 'weak' : score <= 2 ? 'medium' : 'strong';
-    const label = ['', 'Weak', 'Fair', 'Good', 'Strong'][score];
-    const color = score <= 1 ? '#EF4444' : score <= 2 ? '#F59E0B' : '#10B981';
-
-    /* Color the segments */
-    ['seg1','seg2','seg3','seg4'].forEach((id, i) => {
-      const s = document.getElementById(id);
-      s.className = 'seg' + (i < score ? ' ' + cls : '');
+    const cls   = score<=1?'weak':score<=2?'medium':'strong';
+    const label = ['','Weak','Fair','Good','Strong'][score];
+    const color = score<=1?'#EF4444':score<=2?'#F59E0B':'#10B981';
+    ['seg1','seg2','seg3','seg4'].forEach((id,i) => {
+      document.getElementById(id).className='seg'+(i<score?' '+cls:'');
     });
-
-    lbl.textContent  = 'Password strength: ' + label;
-    lbl.style.color  = color;
+    lbl.textContent='Password strength: '+label;
+    lbl.style.color=color;
   }
 
-  /* Email format validator */
   function isEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
 
-  /*
-    handleLogin()
-    Validates login form, then shows pending screen.
-    Replace showPending() call with a Rails fetch POST when ready.
-  */
   function handleLogin() {
     hideAlert();
-    const email = document.getElementById('login-email').value.trim();
-    const pass  = document.getElementById('login-pass').value;
-
+    const email=document.getElementById('login-email').value.trim();
+    const pass =document.getElementById('login-pass').value;
     if (!email)          { showAlert('Please enter your email address.'); return; }
     if (!isEmail(email)) { showAlert('Please enter a valid email address.'); return; }
     if (!pass)           { showAlert('Please enter your password.'); return; }
-    if (pass.length < 6) { showAlert('Password must be at least 6 characters.'); return; }
-
-    /*
-      ── RAILS INTEGRATION (add later) ─────────────────
-      fetch('/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
-        },
-        body: JSON.stringify({ email, password: pass })
-      }).then(r => r.json()).then(data => {
-        if (data.success) window.location.href = '/home';
-        else showAlert(data.error || 'Invalid credentials.');
-      });
-      ──────────────────────────────────────────────────
-    */
-    showPending(email, 'login');
+    if (pass.length<6)   { showAlert('Password must be at least 6 characters.'); return; }
+    showPending(email,'login');
   }
 
-  /*
-    handleSignup()
-    Validates all signup fields, then shows pending screen.
-  */
   function handleSignup() {
     hideAlert();
-    const first   = document.getElementById('signup-first').value.trim();
-    const last    = document.getElementById('signup-last').value.trim();
-    const email   = document.getElementById('signup-email').value.trim();
-    const company = document.getElementById('signup-company').value.trim();
-    const pass    = document.getElementById('signup-pass').value;
-
+    const first  =document.getElementById('signup-first').value.trim();
+    const last   =document.getElementById('signup-last').value.trim();
+    const email  =document.getElementById('signup-email').value.trim();
+    const company=document.getElementById('signup-company').value.trim();
+    const pass   =document.getElementById('signup-pass').value;
     if (!first)                    { showAlert('Please enter your first name.'); return; }
     if (!last)                     { showAlert('Please enter your last name.'); return; }
-    if (!email || !isEmail(email)) { showAlert('Please enter a valid work email.'); return; }
+    if (!email||!isEmail(email))   { showAlert('Please enter a valid work email.'); return; }
     if (!company)                  { showAlert('Please enter your company name.'); return; }
-    if (!pass || pass.length < 8)  { showAlert('Password must be at least 8 characters.'); return; }
-
-    /*
-      ── RAILS INTEGRATION (add later) ─────────────────
-      fetch('/signup', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
-        },
-        body: JSON.stringify({ first_name: first, last_name: last, email, company, password: pass })
-      }).then(r => r.json()).then(data => {
-        if (data.success) showPending(email, 'signup');
-        else showAlert(data.error || 'Registration failed.');
-      });
-      ──────────────────────────────────────────────────
-    */
-    showPending(email, 'signup');
+    if (!pass||pass.length<8)      { showAlert('Password must be at least 8 characters.'); return; }
+    showPending(email,'signup');
   }
 
-  /* showForgot — shows a success message for password reset */
   function showForgot(e) {
     e.preventDefault();
-    showAlert('A password reset link will be sent to your email.', 'success');
+    showAlert('A password reset link will be sent to your email.','success');
   }
 
-  /*
-    showPending(email, mode)
-    Shows the full-screen pending approval overlay.
-    Customizes the message for login vs signup.
-  */
   function showPending(email, mode) {
-    document.getElementById('pending-msg').innerHTML = mode === 'signup'
-      ? `Your account request for <strong>${email}</strong> has been submitted.
-         An administrator will review and grant access shortly.`
-      : `Credentials received for <strong>${email}</strong>.
-         The enterprise system is verifying your access.`;
+    document.getElementById('pending-msg').innerHTML = mode==='signup'
+      ? `Your account request for <strong>${email}</strong> has been submitted. An administrator will review and grant access shortly.`
+      : `Credentials received for <strong>${email}</strong>. The enterprise system is verifying your access.`;
     document.getElementById('pending-screen').classList.add('show');
   }
 
-  /* backToAuth — hides the pending screen and returns to the form */
   function backToAuth() {
     document.getElementById('pending-screen').classList.remove('show');
   }
   </script>
-
 </body>
 </html>
