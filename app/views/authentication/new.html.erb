@@ -496,7 +496,7 @@
     if (!isEmail(email)) { showAlert('Please enter a valid email address.'); return; }
     if (!pass)           { showAlert('Please enter your password.'); return; }
     if (pass.length<6)   { showAlert('Password must be at least 6 characters.'); return; }
-    showPending(email,'login');
+    window.location.href = '/home';
   }
 
   function handleSignup() {

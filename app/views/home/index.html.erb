@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Leanios — Home</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    *{font-family:'DM Sans',sans-serif;box-sizing:border-box;margin:0;padding:0;}
+    body{background:#0D0820;min-height:100vh;overflow-x:hidden;}
+
+    /* top accent */
+    .top-accent{position:fixed;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#5B21F5,#A78BFA,#5B21F5);z-index:101;}
+
+    /* topbar */
+    #topbar{position:fixed;top:0;left:0;right:0;height:56px;background:rgba(13,8,32,0.97);border-bottom:1px solid rgba(124,58,255,0.3);display:flex;align-items:center;justify-content:space-between;padding:0 28px;z-index:100;backdrop-filter:blur(12px);}
+    .topbar-logo{display:flex;align-items:center;gap:10px;}
+    .topbar-logo img{width:34px;height:34px;border-radius:8px;object-fit:cover;}
+    .topbar-logo span{font-family:'Syne',sans-serif;font-weight:700;font-size:18px;color:#E2D9F3;letter-spacing:-0.3px;}
+    .topbar-center{position:absolute;left:50%;transform:translateX(-50%);font-size:13px;color:rgba(167,139,250,0.7);letter-spacing:.04em;}
+    .topbar-center span{color:#A78BFA;font-weight:600;}
+    @keyframes glow{0%,100%{filter:drop-shadow(0 0 6px rgba(124,58,255,0.4));}50%{filter:drop-shadow(0 0 18px rgba(124,58,255,0.75));}}
+    .logo-glow{animation:glow 3s ease-in-out infinite;}
+
+    /* profile btn */
+    #profile-btn{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#5B21F5,#7C3AFF);border:2px solid rgba(167,139,250,0.4);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .2s,box-shadow .2s;}
+    #profile-btn:hover{border-color:#A78BFA;box-shadow:0 0 0 4px rgba(124,58,255,0.2);}
+    #profile-btn svg{color:white;}
+
+    /* sidebar overlay */
+    #sidebar-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:199;opacity:0;pointer-events:none;transition:opacity .3s;}
+    #sidebar-overlay.open{opacity:1;pointer-events:all;}
+
+    /* sidebar */
+    #sidebar{position:fixed;top:0;right:-320px;width:300px;height:100vh;background:rgba(16,8,40,0.98);border-left:1px solid rgba(124,58,255,0.25);z-index:200;display:flex;flex-direction:column;transition:right .35s cubic-bezier(0.16,1,0.3,1);backdrop-filter:blur(20px);overflow-y:auto;}
+    #sidebar.open{right:0;}
+    .sidebar-profile{padding:28px 24px 20px;background:linear-gradient(160deg,rgba(91,33,245,0.35),rgba(13,8,32,0));border-bottom:1px solid rgba(124,58,255,0.2);position:relative;}
+    .sidebar-avatar{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#5B21F5,#7C3AFF);border:2px solid rgba(167,139,250,0.5);display:flex;align-items:center;justify-content:center;margin-bottom:12px;font-size:26px;}
+    .sidebar-name{font-family:'Syne',sans-serif;font-weight:700;font-size:15px;color:#E2D9F3;margin-bottom:2px;}
+    .sidebar-email{font-size:12px;color:rgba(167,139,250,0.6);}
+    .sidebar-close{position:absolute;top:20px;right:20px;width:28px;height:28px;border-radius:50%;background:rgba(124,58,255,0.15);border:1px solid rgba(124,58,255,0.25);display:flex;align-items:center;justify-content:center;cursor:pointer;color:rgba(167,139,250,0.7);transition:background .2s;}
+    .sidebar-close:hover{background:rgba(124,58,255,0.3);color:#E2D9F3;}
+    .sidebar-logout{display:flex;align-items:center;gap:8px;margin:12px 24px 0;padding:8px 12px;border-radius:8px;border:1px solid rgba(239,68,68,0.25);background:rgba(239,68,68,0.08);color:rgba(239,68,68,0.8);font-size:13px;cursor:pointer;transition:background .2s,color .2s;width:calc(100% - 48px);}
+    .sidebar-logout:hover{background:rgba(239,68,68,0.18);color:#FCA5A5;}
+    .nav-section{padding:16px 0 4px;}
+    .nav-section-title{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7C3AFF;padding:0 24px 6px;display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;}
+    .nav-section-title .chevron{margin-left:auto;transition:transform .2s;color:rgba(124,58,255,0.6);}
+    .nav-section-title.collapsed .chevron{transform:rotate(-90deg);}
+    .nav-items.collapsed{display:none;}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:8px 24px;font-size:13px;color:rgba(167,139,250,0.75);cursor:pointer;transition:background .15s,color .15s;}
+    .nav-item:hover{background:rgba(124,58,255,0.12);color:#E2D9F3;}
+    .nav-item svg{flex-shrink:0;opacity:.7;}
+    .nav-top-item{display:flex;align-items:center;gap:10px;padding:10px 24px;font-size:13px;color:rgba(167,139,250,0.75);cursor:pointer;transition:background .15s,color .15s;border-bottom:1px solid rgba(124,58,255,0.1);}
+    .nav-top-item:hover{background:rgba(124,58,255,0.12);color:#E2D9F3;}
+    .nav-top-item.active{color:#A78BFA;background:rgba(91,33,245,0.15);}
+
+    /* main */
+    #main{padding-top:80px;padding-bottom:40px;max-width:1280px;margin:0 auto;padding-left:40px;padding-right:40px;}
+    .page-title{font-family:'Syne',sans-serif;font-size:13px;font-weight:600;color:rgba(167,139,250,0.6);letter-spacing:.08em;text-transform:uppercase;margin-bottom:28px;}
+
+    /* module grid */
+    .modules-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
+    @media(max-width:900px){.modules-grid{grid-template-columns:repeat(2,1fr);}}
+    @media(max-width:580px){.modules-grid{grid-template-columns:1fr;}#main{padding-left:16px;padding-right:16px;}}
+
+    /* module card */
+    .module-card{
+      position:relative;border-radius:14px;overflow:hidden;cursor:pointer;
+      aspect-ratio:16/9;
+      border:1px solid rgba(124,58,255,0.25);
+      transition:transform .3s cubic-bezier(0.16,1,0.3,1),box-shadow .3s,border-color .3s;
+      background:#0D0427;
+    }
+    .module-card:hover{
+      transform:translateY(-5px) scale(1.015);
+      box-shadow:0 20px 60px rgba(91,33,245,0.4);
+      border-color:rgba(124,58,255,0.6);
+    }
+    /* canvas fills the card */
+    .module-card canvas{
+      position:absolute;inset:0;width:100%!important;height:100%!important;
+      display:block;
+    }
+    /* gradient overlay for text */
+    .module-overlay{
+      position:absolute;inset:0;
+      background:linear-gradient(to bottom,rgba(5,2,20,0) 30%,rgba(5,2,20,0.75) 70%,rgba(5,2,20,0.95) 100%);
+      z-index:2;pointer-events:none;
+    }
+    .module-info{position:absolute;bottom:0;left:0;right:0;padding:16px 18px;z-index:3;}
+    .module-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:#F0EAFF;letter-spacing:.02em;margin-bottom:2px;text-shadow:0 2px 8px rgba(0,0,0,0.6);}
+    .module-sub{font-size:11px;color:rgba(196,181,253,0.75);letter-spacing:.03em;}
+
+    @keyframes cardFadeUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+    .module-card{animation:cardFadeUp .5s cubic-bezier(0.16,1,0.3,1) both;}
+    .module-card:nth-child(1){animation-delay:.05s;}
+    .module-card:nth-child(2){animation-delay:.10s;}
+    .module-card:nth-child(3){animation-delay:.15s;}
+    .module-card:nth-child(4){animation-delay:.20s;}
+    .module-card:nth-child(5){animation-delay:.25s;}
+    .module-card:nth-child(6){animation-delay:.30s;}
+    .module-card:nth-child(7){animation-delay:.35s;}
+    .module-card:nth-child(8){animation-delay:.40s;}
+
+    /* chat btn */
+    #chat-btn{position:fixed;bottom:28px;right:28px;width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#5B21F5,#7C3AFF);box-shadow:0 4px 20px rgba(91,33,245,0.5);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:50;transition:transform .2s,box-shadow .2s;}
+    #chat-btn:hover{transform:scale(1.1);box-shadow:0 8px 28px rgba(91,33,245,0.7);}
+  </style>
+</head>
+<body>
+
+<div class="top-accent"></div>
+
+<!-- TOPBAR -->
+<header id="topbar">
+  <div class="topbar-logo">
+    <img src="data:image/jpeg;base64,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" alt="LN" class="logo-glow"/>
+    <span>Leanios</span>
+  </div>
+  <div class="topbar-center">Home &nbsp;·&nbsp; <span>Dummy Company</span></div>
+  <div id="profile-btn" onclick="toggleSidebar()">
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+    </svg>
+  </div>
+</header>
+
+<!-- SIDEBAR OVERLAY -->
+<div id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="sidebar-profile">
+    <div class="sidebar-close" onclick="closeSidebar()">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </div>
+    <div class="sidebar-avatar">👤</div>
+    <div class="sidebar-name">Rawand Miledi</div>
+    <div class="sidebar-email">miledirawand@gmail.com</div>
+  </div>
+  <div style="padding:12px 24px 0;">
+    <div class="sidebar-logout" onclick="handleLogout()">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      Logout
+    </div>
+  </div>
+  <div style="margin-top:16px;border-bottom:1px solid rgba(124,58,255,0.15);">
+    <div class="nav-top-item active">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Home
+    </div>
+    <div class="nav-top-item">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+      Products / Items
+    </div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-title" onclick="toggleSection('stock-items',this)">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+      Stock
+      <svg class="chevron" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="nav-items" id="stock-items">
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>Inventory management</div>
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Delivery Note</div>
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>List of Batches</div>
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Batch Group</div>
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>List of stock pickings</div>
+    </div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-title" onclick="toggleSection('orders-items',this)">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+      Orders
+      <svg class="chevron" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="nav-items" id="orders-items">
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Orders Table</div>
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>Clients</div>
+    </div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-title" onclick="toggleSection('production-items',this)">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M19.07 19.07l-1.41-1.41M4.93 19.07l1.41-1.41M4.93 4.93l1.41 1.41M22 12h-2M4 12H2M12 2V4M12 20v2"/></svg>
+      Production
+      <svg class="chevron" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="nav-items" id="production-items">
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg>Production Board</div>
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Lists of productions</div>
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-4 0v2"/></svg>Machines / Areas</div>
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>Shifts / Operators / Teams</div>
+    </div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-title" onclick="toggleSection('supply-items',this)">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>
+      Supply
+      <svg class="chevron" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="nav-items" id="supply-items">
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 7H4a2 2 0 00-2 2v6a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/></svg>Suppliers</div>
+      <div class="nav-item"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>Purchase Orders</div>
+    </div>
+  </div>
+  <div style="height:32px;"></div>
+</aside>
+
+<!-- MAIN -->
+<main id="main">
+  <div class="page-title">Modules</div>
+  <div class="modules-grid">
+    <div class="module-card" id="card-inventory" onclick="navigateTo('inventory')">
+      <canvas id="c-inventory"></canvas>
+      <div class="module-overlay"></div>
+      <div class="module-info"><div class="module-title">INVENTORY</div><div class="module-sub">Inventory management</div></div>
+    </div>
+    <div class="module-card" id="card-orders" onclick="navigateTo('orders')">
+      <canvas id="c-orders"></canvas>
+      <div class="module-overlay"></div>
+      <div class="module-info"><div class="module-title">ORDERS</div><div class="module-sub">Order management</div></div>
+    </div>
+    <div class="module-card" id="card-production" onclick="navigateTo('production')">
+      <canvas id="c-production"></canvas>
+      <div class="module-overlay"></div>
+      <div class="module-info"><div class="module-title">PRODUCTION</div><div class="module-sub">Production management</div></div>
+    </div>
+    <div class="module-card" id="card-supply" onclick="navigateTo('supply')">
+      <canvas id="c-supply"></canvas>
+      <div class="module-overlay"></div>
+      <div class="module-info"><div class="module-title">Supply</div><div class="module-sub">Supply and supplier management</div></div>
+    </div>
+    <div class="module-card" id="card-iot" onclick="navigateTo('iot')">
+      <canvas id="c-iot"></canvas>
+      <div class="module-overlay"></div>
+      <div class="module-info"><div class="module-title">IoT</div><div class="module-sub">Data Acquisition</div></div>
+    </div>
+    <div class="module-card" id="card-portals" onclick="navigateTo('portals')">
+      <canvas id="c-portals"></canvas>
+      <div class="module-overlay"></div>
+      <div class="module-info"><div class="module-title">PORTALS</div><div class="module-sub">Create and configure B2B Shops</div></div>
+    </div>
+    <div class="module-card" id="card-quality" onclick="navigateTo('quality')">
+      <canvas id="c-quality"></canvas>
+      <div class="module-overlay"></div>
+      <div class="module-info"><div class="module-title">Quality control</div><div class="module-sub">Quality managment</div></div>
+    </div>
+    <div class="module-card" id="card-performance" onclick="navigateTo('performance')">
+      <canvas id="c-performance"></canvas>
+      <div class="module-overlay"></div>
+      <div class="module-info"><div class="module-title">Performance Analysis</div><div class="module-sub">BUSINESS INTELLIGENCE</div></div>
+    </div>
+  </div>
+</main>
+
+<div id="chat-btn">
+  <svg width="22" height="22" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+</div>
+
+<script>
+// ─── UI helpers ─────────────────────────────────────────────────────────────
+function toggleSidebar(){
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebar-overlay').classList.toggle('open');
+}
+function closeSidebar(){
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('open');
+}
+function toggleSection(id,el){
+  document.getElementById(id).classList.toggle('collapsed');
+  el.classList.toggle('collapsed');
+}
+function navigateTo(m){ console.log('go to',m); }
+function handleLogout(){
+  if(confirm('Logout?')) window.location.href='/login';
+}
+
+// ─── Three.js card scenes ───────────────────────────────────────────────────
+const THREE = window.THREE;
+
+// Helper: create renderer for a card canvas
+function makeRenderer(canvasId, cardId){
+  const canvas = document.getElementById(canvasId);
+  const card   = document.getElementById(cardId);
+  const w = card.clientWidth  || 400;
+  const h = card.clientHeight || 225;
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(w, h);
+  renderer.setClearColor(0x000000, 0);
+  return renderer;
+}
+
+function makeScene(bgColor1, bgColor2){
+  const scene  = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, 16/9, 0.1, 100);
+  camera.position.set(0, 2, 6);
+  camera.lookAt(0,0,0);
+  // ambient + point light
+  scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+  const pl = new THREE.PointLight(0xffffff, 1.5, 20);
+  pl.position.set(4,6,4);
+  scene.add(pl);
+  return { scene, camera };
+}
+
+// ── 1. INVENTORY – floating isometric server stack ──────────────────────────
+(function(){
+  const renderer = makeRenderer('c-inventory','card-inventory');
+  const { scene, camera } = makeScene();
+  camera.position.set(3,3,5);
+  camera.lookAt(0,0,0);
+
+  scene.add(new THREE.AmbientLight(0x8844ff,0.6));
+  const pl = new THREE.PointLight(0xaa77ff,3,15);
+  pl.position.set(2,4,2); scene.add(pl);
+  const pl2 = new THREE.PointLight(0x4488ff,2,12);
+  pl2.position.set(-3,1,-2); scene.add(pl2);
+
+  const purpleMat  = ()=>new THREE.MeshStandardMaterial({color:0x5B21F5,metalness:0.6,roughness:0.3});
+  const lavMat     = ()=>new THREE.MeshStandardMaterial({color:0x7C3AFF,metalness:0.5,roughness:0.4});
+  const glowMat    = ()=>new THREE.MeshStandardMaterial({color:0xC4B5FD,emissive:0xA78BFA,emissiveIntensity:0.8,metalness:0.2,roughness:0.2});
+
+  const layers = [];
+  // Build stacked server boxes (isometric-style)
+  for(let i=0;i<5;i++){
+    const geo = new THREE.BoxGeometry(1.6-i*0.12, 0.28, 1.0-i*0.06);
+    const mat = i%2===0 ? purpleMat() : lavMat();
+    const mesh = new THREE.Mesh(geo,mat);
+    mesh.position.set(0, i*0.35, 0);
+    mesh.castShadow = true;
+    scene.add(mesh);
+    layers.push(mesh);
+    // LED strip glow on each layer
+    const ledGeo = new THREE.BoxGeometry(1.62-i*0.12, 0.04, 0.04);
+    const led    = new THREE.Mesh(ledGeo, glowMat());
+    led.position.set(0, i*0.35+0.16, 0.52-i*0.03);
+    scene.add(led);
+  }
+  // Top glow sphere
+  const sphereGeo = new THREE.SphereGeometry(0.18,16,16);
+  const sphereMat = new THREE.MeshStandardMaterial({color:0xC4B5FD,emissive:0xA78BFA,emissiveIntensity:2.0,transparent:true,opacity:0.9});
+  const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+  sphere.position.set(0, 2.2, 0);
+  scene.add(sphere);
+  // Floating cubes around
+  const floaters = [];
+  const positions=[[-1.4,1.2,-0.5],[1.5,0.8,0.3],[-1.2,0.2,0.8],[1.3,1.8,-0.6],[-0.8,2.0,0.4]];
+  positions.forEach(([x,y,z],i)=>{
+    const s = 0.12+Math.random()*0.1;
+    const fg = new THREE.BoxGeometry(s,s,s);
+    const fm = new THREE.MeshStandardMaterial({color:i%2?0xA78BFA:0x7C3AFF,emissive:i%2?0x5B21F5:0x3B0FBF,emissiveIntensity:0.5,metalness:0.7,roughness:0.2});
+    const f  = new THREE.Mesh(fg,fm);
+    f.position.set(x,y,z);
+    f.rotation.set(Math.random(),Math.random(),Math.random());
+    scene.add(f);
+    floaters.push({m:f,baseY:y,speed:0.4+Math.random()*0.4,phase:Math.random()*Math.PI*2});
+  });
+
+  // Grid floor
+  const gridHelper = new THREE.GridHelper(6,10,0x3B1F8C,0x1E0F60);
+  gridHelper.position.y = -0.05;
+  scene.add(gridHelper);
+
+  const group = new THREE.Group();
+  layers.forEach(l=>group.add(l));
+  scene.add(group);
+
+  let t=0;
+  (function loop(){
+    requestAnimationFrame(loop); t+=0.008;
+    group.rotation.y = Math.sin(t*0.3)*0.15;
+    sphere.position.y = 2.2 + Math.sin(t*1.5)*0.12;
+    sphere.material.emissiveIntensity = 1.5+Math.sin(t*2)*0.5;
+    floaters.forEach(f=>{
+      f.m.position.y = f.baseY + Math.sin(t*f.speed+f.phase)*0.15;
+      f.m.rotation.x+=0.008; f.m.rotation.y+=0.01;
+    });
+    pl.position.x = Math.sin(t*0.5)*3;
+    renderer.render(scene,camera);
+  })();
+})();
+
+// ── 2. ORDERS – glowing disc / portal platform ──────────────────────────────
+(function(){
+  const renderer = makeRenderer('c-orders','card-orders');
+  const { scene, camera } = makeScene();
+  camera.position.set(0,3,6);
+  camera.lookAt(0,0,0);
+
+  scene.add(new THREE.AmbientLight(0x6633ff,0.5));
+  const pl = new THREE.PointLight(0xff44ff,4,12);
+  pl.position.set(0,3,0); scene.add(pl);
+  const pl2 = new THREE.PointLight(0x4466ff,2,10);
+  pl2.position.set(3,0,2); scene.add(pl2);
+
+  // Platform base
+  const platGeo = new THREE.CylinderGeometry(2.2,2.5,0.18,40);
+  const platMat = new THREE.MeshStandardMaterial({color:0x1A0D50,metalness:0.8,roughness:0.2});
+  const plat = new THREE.Mesh(platGeo,platMat);
+  plat.position.y=-0.6; scene.add(plat);
+
+  // Rings
+  const ringColors=[0x5B21F5,0x9333EA,0xC026D3];
+  const rings=[];
+  ringColors.forEach((c,i)=>{
+    const rg = new THREE.TorusGeometry(1.0+i*0.5,0.04-i*0.005,8,60);
+    const rm = new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:1.2,transparent:true,opacity:0.85-i*0.15});
+    const r  = new THREE.Mesh(rg,rm);
+    r.rotation.x = Math.PI/2 - i*0.18;
+    r.position.y = -0.2+i*0.05;
+    scene.add(r);
+    rings.push(r);
+  });
+
+  // Central glowing disc
+  const discGeo = new THREE.CylinderGeometry(0.7,0.7,0.12,40);
+  const discMat = new THREE.MeshStandardMaterial({color:0xA78BFA,emissive:0x7C3AFF,emissiveIntensity:2.5,metalness:0.3,roughness:0.1});
+  const disc = new THREE.Mesh(discGeo,discMat);
+  disc.position.y = 0; scene.add(disc);
+
+  // Inner orb
+  const orbGeo = new THREE.SphereGeometry(0.25,20,20);
+  const orbMat = new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xC4B5FD,emissiveIntensity:3,transparent:true,opacity:0.95});
+  const orb = new THREE.Mesh(orbGeo,orbMat);
+  orb.position.y=0.25; scene.add(orb);
+
+  // Floating boxes around ring
+  const floatMeshes=[];
+  for(let i=0;i<6;i++){
+    const angle = (i/6)*Math.PI*2;
+    const r = 1.8;
+    const fg = new THREE.BoxGeometry(0.2,0.2,0.2);
+    const fm = new THREE.MeshStandardMaterial({color:i%2?0x7C3AFF:0x9333EA,emissive:0x5B21F5,emissiveIntensity:0.8,metalness:0.7,roughness:0.2});
+    const f  = new THREE.Mesh(fg,fm);
+    f.position.set(Math.cos(angle)*r, 0.2, Math.sin(angle)*r);
+    scene.add(f);
+    floatMeshes.push({m:f,angle,r,i});
+  }
+
+  let t=0;
+  (function loop(){
+    requestAnimationFrame(loop); t+=0.01;
+    rings.forEach((r,i)=>{ r.rotation.z = t*(0.5+i*0.15); });
+    disc.position.y = Math.sin(t)*0.08;
+    disc.material.emissiveIntensity = 2+Math.sin(t*2)*0.5;
+    orb.position.y = 0.25+Math.sin(t*1.5)*0.1;
+    orb.material.emissiveIntensity = 2.5+Math.sin(t*3)*1;
+    floatMeshes.forEach(f=>{
+      f.angle+=0.008;
+      f.m.position.x=Math.cos(f.angle)*f.r;
+      f.m.position.z=Math.sin(f.angle)*f.r;
+      f.m.position.y=0.2+Math.sin(t+f.i)*0.3;
+      f.m.rotation.x+=0.015; f.m.rotation.y+=0.02;
+    });
+    renderer.render(scene,camera);
+  })();
+})();
+
+// ── 3. PRODUCTION – factory machines with arms ──────────────────────────────
+(function(){
+  const renderer = makeRenderer('c-production','card-production');
+  const { scene, camera } = makeScene();
+  camera.position.set(4,3,5);
+  camera.lookAt(0,0,0);
+
+  scene.add(new THREE.AmbientLight(0x334477,0.6));
+  const pl = new THREE.PointLight(0x6688ff,3,14);
+  pl.position.set(2,5,2); scene.add(pl);
+  const pl2 = new THREE.PointLight(0x44ffcc,1.5,10);
+  pl2.position.set(-3,2,3); scene.add(pl2);
+
+  const darkMat  = new THREE.MeshStandardMaterial({color:0x1A2560,metalness:0.8,roughness:0.3});
+  const blueGlow = new THREE.MeshStandardMaterial({color:0x4488ff,emissive:0x2255cc,emissiveIntensity:1.0,metalness:0.5,roughness:0.2});
+  const tealGlow = new THREE.MeshStandardMaterial({color:0x22ddaa,emissive:0x11aa77,emissiveIntensity:1.2,metalness:0.4,roughness:0.2});
+
+  // Machine bodies
+  const machines=[];
+  [[-1.4,0,0],[0,0,0],[1.4,0,0]].forEach(([x,y,z],i)=>{
+    const h = 0.8+i*0.3;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.7,h,0.6),darkMat.clone());
+    body.position.set(x,h/2-0.4,z);
+    scene.add(body);
+    // Screen on front
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.45,0.28,0.05),i===1?blueGlow.clone():tealGlow.clone());
+    screen.position.set(x,h*0.6-0.35,z+0.32);
+    scene.add(screen);
+    machines.push({body,screen,baseH:h,i});
+  });
+
+  // Conveyor belt
+  const beltGeo = new THREE.BoxGeometry(4.5,0.08,0.4);
+  const beltMat = new THREE.MeshStandardMaterial({color:0x222244,metalness:0.9,roughness:0.1});
+  const belt = new THREE.Mesh(beltGeo,beltMat);
+  belt.position.set(0,-0.37,0.1); scene.add(belt);
+
+  // Moving items on belt
+  const items=[];
+  for(let i=0;i<4;i++){
+    const ig = new THREE.BoxGeometry(0.22,0.22,0.22);
+    const im = new THREE.MeshStandardMaterial({color:i%2?0x5B21F5:0x22ddaa,emissive:i%2?0x3B0FBF:0x11aa77,emissiveIntensity:0.6,metalness:0.6,roughness:0.3});
+    const item = new THREE.Mesh(ig,im);
+    item.position.set(-2+i*1.2,-0.25,0.1);
+    scene.add(item);
+    items.push(item);
+  }
+
+  // Robotic arm
+  const armBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.2,0.15,12),darkMat.clone());
+  armBase.position.set(0,0.5,0.8); scene.add(armBase);
+  const arm1 = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.6,0.08),darkMat.clone());
+  arm1.position.set(0,0.8,0.8); scene.add(arm1);
+  const arm2 = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.4,0.06),blueGlow.clone());
+  arm2.position.set(0,1.2,0.5); scene.add(arm2);
+  const armTip = new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8),new THREE.MeshStandardMaterial({color:0x22ddaa,emissive:0x11ffaa,emissiveIntensity:2}));
+  armTip.position.set(0,1.45,0.35); scene.add(armTip);
+
+  const grid = new THREE.GridHelper(7,12,0x223366,0x111133);
+  grid.position.y=-0.42; scene.add(grid);
+
+  let t=0;
+  (function loop(){
+    requestAnimationFrame(loop); t+=0.012;
+    items.forEach((item,i)=>{
+      item.position.x+=0.012;
+      if(item.position.x>2.4) item.position.x=-2.2;
+      item.rotation.y+=0.03;
+    });
+    // Arm swings
+    arm2.rotation.z = Math.sin(t*0.8)*0.4;
+    armTip.position.x = Math.sin(t*0.8)*0.3;
+    armTip.material.emissiveIntensity = 1.5+Math.sin(t*3)*0.5;
+    machines.forEach(m=>{ m.screen.material.emissiveIntensity=0.8+Math.sin(t*2+m.i)*0.4; });
+    renderer.render(scene,camera);
+  })();
+})();
+
+// ── 4. SUPPLY – isometric teal/blue boxes ──────────────────────────────────
+(function(){
+  const renderer = makeRenderer('c-supply','card-supply');
+  const { scene, camera } = makeScene();
+  camera.position.set(5,4,5);
+  camera.lookAt(0,-0.5,0);
+
+  scene.add(new THREE.AmbientLight(0x002244,0.5));
+  const pl = new THREE.PointLight(0x0088ff,3,14);
+  pl.position.set(3,5,2); scene.add(pl);
+  const pl2 = new THREE.PointLight(0x00ffcc,2,10);
+  pl2.position.set(-3,2,3); scene.add(pl2);
+
+  const boxMats=[
+    new THREE.MeshStandardMaterial({color:0x0D3060,metalness:0.7,roughness:0.3}),
+    new THREE.MeshStandardMaterial({color:0x0A2050,metalness:0.7,roughness:0.3}),
+    new THREE.MeshStandardMaterial({color:0x1A4080,metalness:0.6,roughness:0.4}),
+    new THREE.MeshStandardMaterial({color:0x1D6060,emissive:0x0D4040,emissiveIntensity:0.4,metalness:0.5,roughness:0.3}),
+    new THREE.MeshStandardMaterial({color:0x22aaaa,emissive:0x0D8080,emissiveIntensity:0.8,metalness:0.4,roughness:0.2}),
+  ];
+
+  // Ground plane
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshStandardMaterial({color:0x050E1A,metalness:0.6,roughness:0.8}));
+  ground.rotation.x=-Math.PI/2; ground.position.y=-0.6; scene.add(ground);
+  const grid = new THREE.GridHelper(8,12,0x0D3060,0x061020);
+  grid.position.y=-0.59; scene.add(grid);
+
+  // Stack of supply crates
+  const crates=[];
+  const crateLayout=[
+    {x:-1.1,y:-0.3,z:-0.5,s:[0.9,0.9,0.9]},{x:0.2,y:-0.3,z:-0.5,s:[0.9,0.9,0.9]},
+    {x:-0.45,y:0.6,z:-0.5,s:[0.9,0.9,0.9]},
+    {x:1.3,y:-0.3,z:0.3,s:[0.75,0.75,0.75]},
+    {x:-1.2,y:-0.3,z:0.5,s:[0.7,0.7,0.7]},
+  ];
+  crateLayout.forEach(({x,y,z,s},i)=>{
+    const geo = new THREE.BoxGeometry(...s);
+    const mat = boxMats[i%boxMats.length].clone();
+    const mesh= new THREE.Mesh(geo,mat);
+    mesh.position.set(x,y,z);
+    mesh.rotation.y=Math.random()*0.3-0.15;
+    scene.add(mesh);
+    // Edge highlight lines
+    const edges = new THREE.EdgesGeometry(geo);
+    const line  = new THREE.LineSegments(edges,new THREE.LineBasicMaterial({color:i>2?0x22ddaa:0x1E6AFF,transparent:true,opacity:0.7}));
+    line.position.copy(mesh.position);
+    line.rotation.copy(mesh.rotation);
+    scene.add(line);
+    crates.push({mesh,baseY:y,speed:0.3+Math.random()*0.2,phase:Math.random()*Math.PI*2});
+  });
+
+  // Floating teal cubes
+  const floaters=[];
+  [[2,1,0.5],[2.2,0.2,-0.8],[-2,0.8,0.2],[-1.8,-0.1,-0.6],[0.5,1.8,1.0]].forEach(([x,y,z],i)=>{
+    const s=0.18+Math.random()*0.12;
+    const fg=new THREE.BoxGeometry(s,s,s);
+    const fm=new THREE.MeshStandardMaterial({color:i<3?0x22aaaa:0x1E6AFF,emissive:i<3?0x0D8080:0x0A3A8A,emissiveIntensity:1.0,metalness:0.5,roughness:0.2});
+    const f=new THREE.Mesh(fg,fm);
+    f.position.set(x,y,z);
+    f.rotation.set(Math.random()*2,Math.random()*2,0);
+    scene.add(f);
+    floaters.push({m:f,baseY:y,speed:0.5+Math.random()*0.3,phase:Math.random()*Math.PI*2});
+  });
+
+  let t=0;
+  (function loop(){
+    requestAnimationFrame(loop); t+=0.009;
+    floaters.forEach(f=>{
+      f.m.position.y=f.baseY+Math.sin(t*f.speed+f.phase)*0.2;
+      f.m.rotation.x+=0.01; f.m.rotation.y+=0.015;
+    });
+    crates.forEach(c=>{
+      c.mesh.position.y=c.baseY+Math.sin(t*c.speed+c.phase)*0.03;
+    });
+    renderer.render(scene,camera);
+  })();
+})();
+
+// ── 5. IoT – network hub with pulses ────────────────────────────────────────
+(function(){
+  const renderer = makeRenderer('c-iot','card-iot');
+  const { scene, camera } = makeScene();
+  camera.position.set(0,3,7);
+  camera.lookAt(0,0,0);
+
+  scene.add(new THREE.AmbientLight(0x223355,0.5));
+  const pl = new THREE.PointLight(0x3399ff,3,14);
+  pl.position.set(0,4,0); scene.add(pl);
+  const pl2 = new THREE.PointLight(0x0055ff,2,10);
+  pl2.position.set(3,2,3); scene.add(pl2);
+
+  // Central hub
+  const hubGeo = new THREE.BoxGeometry(1.0,0.5,0.8);
+  const hubMat = new THREE.MeshStandardMaterial({color:0x0D2A50,metalness:0.8,roughness:0.2});
+  const hub    = new THREE.Mesh(hubGeo,hubMat);
+  scene.add(hub);
+  const hubScreen = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.28,0.05),new THREE.MeshStandardMaterial({color:0x4D9FFF,emissive:0x2060CC,emissiveIntensity:1.5}));
+  hubScreen.position.set(0,0,0.43); scene.add(hubScreen);
+  // Hub base / legs
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.12,0.7),new THREE.MeshStandardMaterial({color:0x0A1A30,metalness:0.9,roughness:0.1}));
+  leg.position.y=-0.32; scene.add(leg);
+
+  // Satellite nodes
+  const nodes=[];
+  const nodeAngles=[0,Math.PI/3,2*Math.PI/3,Math.PI,4*Math.PI/3,5*Math.PI/3];
+  nodeAngles.forEach((angle,i)=>{
+    const r=2.2;
+    const nodeGeo = new THREE.BoxGeometry(0.35,0.35,0.35);
+    const nodeMat = new THREE.MeshStandardMaterial({color:0x0D2A50,emissive:0x1A4080,emissiveIntensity:0.5,metalness:0.7,roughness:0.3});
+    const node = new THREE.Mesh(nodeGeo,nodeMat);
+    node.position.set(Math.cos(angle)*r,0,Math.sin(angle)*r);
+    scene.add(node);
+    // Glow dot on top
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8),new THREE.MeshStandardMaterial({color:0x4D9FFF,emissive:0x2277FF,emissiveIntensity:2}));
+    dot.position.set(node.position.x,0.22,node.position.z);
+    scene.add(dot);
+    nodes.push({node,dot,angle,r,phase:i*0.5});
+  });
+
+  // Pulse rings emanating from hub
+  const pulseRings=[];
+  for(let i=0;i<3;i++){
+    const rg=new THREE.TorusGeometry(0.3,0.02,6,40);
+    const rm=new THREE.MeshStandardMaterial({color:0x3399ff,emissive:0x2266cc,emissiveIntensity:1.5,transparent:true,opacity:0.8});
+    const ring=new THREE.Mesh(rg,rm);
+    ring.rotation.x=Math.PI/2;
+    scene.add(ring);
+    pulseRings.push({ring,phase:i*(Math.PI*2/3)});
+  }
+
+  // Connection lines (as thin cylinders)
+  nodes.forEach(({node})=>{
+    const dir=new THREE.Vector3().subVectors(node.position,new THREE.Vector3(0,0,0));
+    const len=dir.length();
+    const cyl=new THREE.CylinderGeometry(0.015,0.015,len,6);
+    const lm=new THREE.MeshStandardMaterial({color:0x2266ff,emissive:0x1144cc,emissiveIntensity:0.8,transparent:true,opacity:0.5});
+    const line=new THREE.Mesh(cyl,lm);
+    line.position.copy(node.position.clone().multiplyScalar(0.5));
+    line.lookAt(0,0,0);
+    line.rotateX(Math.PI/2);
+    scene.add(line);
+  });
+
+  const grid=new THREE.GridHelper(8,14,0x0D2A50,0x060E1A);
+  grid.position.y=-0.5; scene.add(grid);
+
+  let t=0;
+  (function loop(){
+    requestAnimationFrame(loop); t+=0.012;
+    pulseRings.forEach(({ring,phase})=>{
+      const s=0.5+(((t*0.8+phase)%(Math.PI*2))/(Math.PI*2))*3.5;
+      ring.scale.set(s,s,s);
+      ring.material.opacity=Math.max(0,(1-s/4)*0.8);
+    });
+    nodes.forEach(({dot,phase})=>{
+      dot.material.emissiveIntensity=1.5+Math.sin(t*2+phase)*0.5;
+    });
+    hub.rotation.y=Math.sin(t*0.3)*0.1;
+    hubScreen.material.emissiveIntensity=1.2+Math.sin(t*3)*0.6;
+    renderer.render(scene,camera);
+  })();
+})();
+
+// ── 6. PORTALS – server towers glowing city ─────────────────────────────────
+(function(){
+  const renderer = makeRenderer('c-portals','card-portals');
+  const { scene, camera } = makeScene();
+  camera.position.set(5,4,5);
+  camera.lookAt(0,0,0);
+
+  scene.add(new THREE.AmbientLight(0x220044,0.5));
+  const pl = new THREE.PointLight(0x7722ff,3,14);
+  pl.position.set(0,6,2); scene.add(pl);
+  const pl2 = new THREE.PointLight(0x4422ff,2,10);
+  pl2.position.set(-4,2,-2); scene.add(pl2);
+
+  const mat1 = new THREE.MeshStandardMaterial({color:0x1A0D50,metalness:0.8,roughness:0.2});
+  const mat2 = new THREE.MeshStandardMaterial({color:0x0D0830,metalness:0.8,roughness:0.2});
+  const winMat=(em)=>new THREE.MeshStandardMaterial({color:0xA78BFA,emissive:em||0x7C3AFF,emissiveIntensity:1.2,transparent:true,opacity:0.85});
+
+  // Tower cluster
+  const towerDefs=[
+    {x:-1.5,z:0,h:3.2,w:0.65,d:0.5},{x:-0.5,z:0.4,h:2.2,w:0.55,d:0.45},
+    {x:0.6,z:-0.2,h:2.8,w:0.6,d:0.5},{x:1.6,z:0.3,h:1.8,w:0.5,d:0.4},
+    {x:0.1,z:-1.0,h:1.4,w:0.45,d:0.4},
+  ];
+  const towers=[];
+  towerDefs.forEach(({x,z,h,w,d},i)=>{
+    const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),i%2?mat2.clone():mat1.clone());
+    body.position.set(x,h/2-0.5,z);
+    scene.add(body);
+    // Windows
+    for(let r=0;r<Math.floor(h/0.4);r++){
+      for(let c=0;c<2;c++){
+        if(Math.random()<0.6){
+          const wm=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.1,0.02),winMat(i%3===0?0x5B21F5:0x9333EA));
+          wm.position.set(x+(c-0.5)*0.2, r*0.4-0.3+0.1, z+d/2+0.01);
+          scene.add(wm);
+          towers.push(wm);
+        }
+      }
+    }
+    // Antenna
+    const ant=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.4,6),new THREE.MeshStandardMaterial({color:0x5B21F5,emissive:0xA78BFA,emissiveIntensity:1.5}));
+    ant.position.set(x,h-0.3,z);
+    scene.add(ant);
+    const antTop=new THREE.Mesh(new THREE.SphereGeometry(0.05,8,8),new THREE.MeshStandardMaterial({color:0xC4B5FD,emissive:0xA78BFA,emissiveIntensity:3}));
+    antTop.position.set(x,h+0.1,z);
+    scene.add(antTop);
+    towers.push(antTop);
+  });
+
+  // Floating squares
+  const floaters=[];
+  [[-2.5,2,0.5],[2.5,1.8,-0.5],[-2,0.5,-1.5],[2.2,2.5,0.8],[-1,3,1]].forEach(([x,y,z],i)=>{
+    const s=0.2+Math.random()*0.12;
+    const fg=new THREE.BoxGeometry(s,s*0.3,s);
+    const fm=new THREE.MeshStandardMaterial({color:0x5B21F5,emissive:0x3B0FBF,emissiveIntensity:0.8,transparent:true,opacity:0.8,metalness:0.6,roughness:0.2});
+    const f=new THREE.Mesh(fg,fm);
+    f.position.set(x,y,z);
+    scene.add(f);
+    floaters.push({m:f,baseY:y,speed:0.4+Math.random()*0.3,phase:Math.random()*Math.PI*2});
+  });
+
+  const grid=new THREE.GridHelper(8,14,0x220044,0x0D0020);
+  grid.position.y=-0.52; scene.add(grid);
+
+  let t=0;
+  (function loop(){
+    requestAnimationFrame(loop); t+=0.009;
+    floaters.forEach(f=>{
+      f.m.position.y=f.baseY+Math.sin(t*f.speed+f.phase)*0.2;
+      f.m.rotation.y+=0.012;
+    });
+    towers.forEach((w,i)=>{
+      if(w.material&&w.material.emissiveIntensity!==undefined&&i%5===0)
+        w.material.emissiveIntensity=1.5+Math.sin(t*2+i)*0.5;
+    });
+    renderer.render(scene,camera);
+  })();
+})();
+
+// ── 7. QUALITY – inspector figure + spinning gear ───────────────────────────
+(function(){
+  const renderer = makeRenderer('c-quality','card-quality');
+  const { scene, camera } = makeScene();
+  camera.position.set(4,3,5);
+  camera.lookAt(0,0,0);
+
+  scene.add(new THREE.AmbientLight(0x220033,0.5));
+  const pl = new THREE.PointLight(0x9922ff,3,14);
+  pl.position.set(2,5,2); scene.add(pl);
+  const pl2 = new THREE.PointLight(0x4422aa,2,10);
+  pl2.position.set(-3,1,2); scene.add(pl2);
+
+  const purp=new THREE.MeshStandardMaterial({color:0x2D1A7A,metalness:0.6,roughness:0.3});
+  const viv =new THREE.MeshStandardMaterial({color:0x5B21F5,emissive:0x3B0FBF,emissiveIntensity:0.8,metalness:0.5,roughness:0.2});
+  const glow=new THREE.MeshStandardMaterial({color:0xC4B5FD,emissive:0xA78BFA,emissiveIntensity:2.0});
+
+  // Figure body
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,12),purp.clone());
+  head.position.set(-0.5,1.8,0); scene.add(head);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.65,0.3),viv.clone());
+  body.position.set(-0.5,1.05,0); scene.add(body);
+  const legL=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.6,0.18),purp.clone());
+  legL.position.set(-0.65,0.4,0); scene.add(legL);
+  const legR=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.6,0.18),purp.clone());
+  legR.position.set(-0.35,0.4,0); scene.add(legR);
+  const armL=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.5,0.14),purp.clone());
+  armL.position.set(-0.8,1.1,0); armL.rotation.z=0.4; scene.add(armL);
+  const armR=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.5,0.14),purp.clone());
+  armR.position.set(-0.22,1.05,0); armR.rotation.z=-0.5; scene.add(armR);
+  // Clipboard
+  const clip=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.38,0.04),new THREE.MeshStandardMaterial({color:0x0D0830,metalness:0.7,roughness:0.2}));
+  clip.position.set(0.15,0.9,0.1); scene.add(clip);
+  const clipLines=[0,0.08,0.16].map(dy=>{
+    const l=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.03,0.01),new THREE.MeshStandardMaterial({color:0x7C3AFF,emissive:0x5B21F5,emissiveIntensity:1}));
+    l.position.set(0.15,0.98-dy,0.13); scene.add(l); return l;
+  });
+
+  // Big spinning gear
+  const gearGroup=new THREE.Group();
+  const gearRing=new THREE.Mesh(new THREE.TorusGeometry(1.2,0.12,8,24),new THREE.MeshStandardMaterial({color:0x3D2090,metalness:0.8,roughness:0.2}));
+  gearGroup.add(gearRing);
+  const innerDisc=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,0.15,24),new THREE.MeshStandardMaterial({color:0x2D1A7A,metalness:0.7,roughness:0.3}));
+  innerDisc.rotation.x=Math.PI/2; gearGroup.add(innerDisc);
+  // Gear teeth
+  for(let i=0;i<12;i++){
+    const angle=(i/12)*Math.PI*2;
+    const tooth=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.26,0.14),new THREE.MeshStandardMaterial({color:0x3D2090,metalness:0.8,roughness:0.2}));
+    tooth.position.set(Math.cos(angle)*1.28,0,Math.sin(angle)*1.28);
+    tooth.rotation.y=-angle;
+    gearGroup.add(tooth);
+  }
+  const centerOrb=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,12),glow.clone());
+  gearGroup.add(centerOrb);
+  gearGroup.position.set(1.2,0.8,-0.5);
+  gearGroup.rotation.x=Math.PI/2;
+  scene.add(gearGroup);
+
+  // Triangular platform
+  const triShape=new THREE.Shape();
+  triShape.moveTo(-1.5,0); triShape.lineTo(1.5,0); triShape.lineTo(0,2.2); triShape.closePath();
+  const triGeo=new THREE.ExtrudeGeometry(triShape,{depth:0.12,bevelEnabled:false});
+  const triMesh=new THREE.Mesh(triGeo,new THREE.MeshStandardMaterial({color:0x1A0840,metalness:0.6,roughness:0.5}));
+  triMesh.rotation.x=-Math.PI/2;
+  triMesh.position.set(-0.8,-0.5,-0.4);
+  scene.add(triMesh);
+
+  const grid=new THREE.GridHelper(7,12,0x220033,0x0D0018);
+  grid.position.y=-0.5; scene.add(grid);
+
+  let t=0;
+  (function loop(){
+    requestAnimationFrame(loop); t+=0.01;
+    gearGroup.rotation.z+=0.008;
+    centerOrb.material.emissiveIntensity=1.8+Math.sin(t*3)*0.6;
+    head.position.y=1.8+Math.sin(t*0.8)*0.04;
+    armL.rotation.z=0.4+Math.sin(t*1.5)*0.15;
+    renderer.render(scene,camera);
+  })();
+})();
+
+// ── 8. PERFORMANCE – phone + chart bars rising ──────────────────────────────
+(function(){
+  const renderer = makeRenderer('c-performance','card-performance');
+  const { scene, camera } = makeScene();
+  camera.position.set(0,2.5,6);
+  camera.lookAt(0,0,0);
+
+  scene.add(new THREE.AmbientLight(0x330022,0.5));
+  const pl = new THREE.PointLight(0xcc22ff,3,14);
+  pl.position.set(2,5,2); scene.add(pl);
+  const pl2 = new THREE.PointLight(0xff22aa,2,10);
+  pl2.position.set(-3,2,3); scene.add(pl2);
+
+  // Phone body
+  const phoneMat=new THREE.MeshStandardMaterial({color:0x1A0830,metalness:0.9,roughness:0.1});
+  const phone=new THREE.Mesh(new THREE.BoxGeometry(1.1,2.0,0.12),phoneMat);
+  phone.position.set(0,0,0);
+  scene.add(phone);
+  // Screen
+  const screenMat=new THREE.MeshStandardMaterial({color:0x0D0420,emissive:0x220011,emissiveIntensity:0.3});
+  const screen=new THREE.Mesh(new THREE.BoxGeometry(0.9,1.7,0.01),screenMat);
+  screen.position.set(0,0,0.07); scene.add(screen);
+  // Phone outline glow
+  const edgesGeo=new THREE.EdgesGeometry(new THREE.BoxGeometry(1.1,2.0,0.12));
+  const edgeLine=new THREE.LineSegments(edgesGeo,new THREE.LineBasicMaterial({color:0xcc22ff,transparent:true,opacity:0.7}));
+  scene.add(edgeLine);
+
+  // Animated bar chart on screen
+  const barData=[0.5,0.8,0.65,0.9,0.72,0.55];
+  const bars=[];
+  const barColors=[0xC026D3,0x9333EA,0xC026D3,0xA21CAF,0x9333EA,0x7C3AFF];
+  barData.forEach((h,i)=>{
+    const bGeo=new THREE.BoxGeometry(0.09,h*0.8,0.02);
+    const bMat=new THREE.MeshStandardMaterial({color:barColors[i],emissive:barColors[i],emissiveIntensity:1.2,transparent:true,opacity:0.9});
+    const bar=new THREE.Mesh(bGeo,bMat);
+    bar.position.set(-0.27+i*0.11, h*0.4-0.55, 0.09);
+    scene.add(bar);
+    bars.push({mesh:bar,targetH:h,currentH:0.1,phase:i*0.5});
+  });
+
+  // Laser lines from phone corners
+  const laserMat=new THREE.LineBasicMaterial({color:0xcc22ff,transparent:true,opacity:0.4});
+  [[-0.55,1.0,0.06],[-0.55,-1.0,0.06],[0.55,1.0,0.06],[0.55,-1.0,0.06]].forEach(([x,y,z])=>{
+    const points=[new THREE.Vector3(x,y,z),new THREE.Vector3(x*3.5,y*1.2,-2)];
+    const lg=new THREE.BufferGeometry().setFromPoints(points);
+    scene.add(new THREE.Line(lg,laserMat));
+  });
+
+  // Floating data cubes
+  const dataCubes=[];
+  [[-2.5,1,0.5],[-2.2,-0.5,-0.3],[2.4,0.8,0.2],[2.2,-0.5,-0.5],[-1.8,0,1.2],[1.8,0.3,1.0]].forEach(([x,y,z],i)=>{
+    const s=0.15+Math.random()*0.1;
+    const dg=new THREE.BoxGeometry(s,s,s);
+    const dm=new THREE.MeshStandardMaterial({color:i%2?0xC026D3:0x9333EA,emissive:i%2?0xA21CAF:0x7C3AFF,emissiveIntensity:1.2,metalness:0.5,roughness:0.2});
+    const d=new THREE.Mesh(dg,dm);
+    d.position.set(x,y,z);
+    scene.add(d);
+    dataCubes.push({m:d,baseY:y,speed:0.4+Math.random()*0.4,phase:Math.random()*Math.PI*2});
+  });
+
+  // LN watermark text as small planes
+  const grid=new THREE.GridHelper(8,14,0x330022,0x180010);
+  grid.position.y=-1.2; scene.add(grid);
+
+  let t=0;
+  (function loop(){
+    requestAnimationFrame(loop); t+=0.012;
+    // Animate bars rising/falling
+    bars.forEach(({mesh,targetH,phase},i)=>{
+      const animated=targetH*0.4*(0.6+0.4*Math.sin(t*0.8+phase));
+      mesh.scale.y=Math.max(0.05,animated/( targetH*0.4));
+      mesh.position.y=animated/2-0.55;
+      mesh.material.emissiveIntensity=0.8+Math.sin(t*2+phase)*0.6;
+    });
+    phone.rotation.y=Math.sin(t*0.3)*0.12;
+    phone.rotation.x=Math.sin(t*0.2)*0.05;
+    edgeLine.rotation.copy(phone.rotation);
+    screen.rotation.copy(phone.rotation);
+    dataCubes.forEach(f=>{
+      f.m.position.y=f.baseY+Math.sin(t*f.speed+f.phase)*0.2;
+      f.m.rotation.x+=0.01; f.m.rotation.y+=0.015;
+    });
+    pl.position.x=Math.sin(t*0.5)*3;
+    pl.position.z=Math.cos(t*0.4)*2;
+    renderer.render(scene,camera);
+  })();
+})();
+
+</script>
+</body>
+</html>
